@@ -329,7 +329,63 @@ export const MESSAGE_TYPE_OPTIONS: Option[] = MESSAGE_TYPES.map((value) => ({
 }));
 
 /**
- * A message and its type (`remis_core_schema.messages`). The table's number
+ * The thirty-six labels of the PostgreSQL enum `remis_core_schema.statuses`
+ * (as the DBA defined it on 2026-11-05), mirroring `CoreStatus` on the backend.
+ * The two lists have to stay in step.
+ *
+ * Declared here, above MESSAGE, because lookups below read it while the module loads.
+ */
+export enum CoreStatus {
+  DRAFT = 'DRAFT',
+  SUBMITTED = 'SUBMITTED',
+  APPROVED = 'APPROVED',
+  CONTROL_NUMBER_REQUESTED = 'CONTROL_NUMBER_REQUESTED',
+  WAITING_FOR_CONTROL_NUMBER = 'WAITING_FOR_CONTROL_NUMBER',
+  WAITING_FOR_PAYMENT = 'WAITING_FOR_PAYMENT',
+  PARTIALLY_PAID = 'PARTIALLY_PAID',
+  FULL_PAID = 'FULL_PAID',
+  OVERPAID = 'OVERPAID',
+  EXACTLY_PAID = 'EXACTLY_PAID',
+  PARTIALLY_SETTLED = 'PARTIALLY_SETTLED',
+  FULL_SETTLED = 'FULL_SETTLED',
+  CANCELLED = 'CANCELLED',
+  EXPIRED = 'EXPIRED',
+  CREATED = 'CREATED',
+  PENDING = 'PENDING',
+  FORWARDED = 'FORWARDED',
+  PASSED = 'PASSED',
+  FAILED = 'FAILED',
+  WIP = 'WIP',
+  VALIDATED = 'VALIDATED',
+  RETURNED = 'RETURNED',
+  INSPECTION_REQUIRED = 'INSPECTION_REQUIRED',
+  INSPECTED = 'INSPECTED',
+  REJECTED = 'REJECTED',
+  CONTROL_NUMBER_REJECTED = 'CONTROL_NUMBER_REJECTED',
+  CERTIFICATE_ISSUED = 'CERTIFICATE_ISSUED',
+  DISCREPANCY_ISSUED = 'DISCREPANCY_ISSUED',
+  CERTIFICATE_REVISED = 'CERTIFICATE_REVISED',
+  NEEDS_CORRECTION = 'NEEDS_CORRECTION',
+  UNDER_REVIEW = 'UNDER_REVIEW',
+  RESERVED = 'RESERVED',
+  DEPOSIT_PAID = 'DEPOSIT_PAID',
+  AGREEMENT_SIGNED = 'AGREEMENT_SIGNED',
+  COMPLETED = 'COMPLETED',
+  IN_REVIEW = 'IN_REVIEW',
+}
+
+export const CORE_STATUS_OPTIONS: Option[] = Object.values(CoreStatus).map((value) => ({
+  value,
+  // Spelt out: title-casing the label would read "Wip".
+  label: value === CoreStatus.WIP ? 'Work in Progress' : (getDisplayName(value) as string),
+}));
+
+/** Display label for a status, matching the options. */
+const coreStatusLabel = (value?: string): string =>
+  CORE_STATUS_OPTIONS.find((option) => option.value === value)?.label ?? value ?? '';
+
+/**
+ * A message, its type and its status (`remis_core_schema.messages`). The table's number
  * column is `assigned_code`, which the backend maps as `assignedNumber`. Name,
  * description and code may not contain ' " & < or > — the backend says so if
  * they do.
@@ -341,10 +397,11 @@ export const MESSAGE = defineLookup({
   permission: 'MESSAGE',
   label: 'Message',
   pluralLabel: 'Messages',
-  subtitle: 'Messages, and what kind each one is',
+  subtitle: 'Messages, what kind each one is, and its status',
   icon: 'email',
   extraGqlFields: `
   messageType
+  status
 `,
   extraFields: [
     {
@@ -355,12 +412,25 @@ export const MESSAGE = defineLookup({
       validations: [VALIDATOR_REQUIRED],
       class: 'col-span-full',
     },
+    {
+      key: 'status',
+      label: 'Status',
+      type: FieldType.select,
+      options: CORE_STATUS_OPTIONS,
+      validations: [VALIDATOR_REQUIRED],
+      class: 'col-span-full',
+    },
   ],
   extraColumns: [
     {
       field: 'messageType',
       header: 'Type',
       valueFn: (row) => getDisplayName(row?.messageType),
+    },
+    {
+      field: 'status',
+      header: 'Status',
+      valueFn: (row) => coreStatusLabel(row?.status),
     },
   ],
 });
@@ -1313,56 +1383,6 @@ export const HEADERS_FOR_CN_REUSE = defineLookup({
   ),
   baseColumns: gepgHeaderColumns,
 });
-
-/**
- * The thirty-six labels of the PostgreSQL enum `remis_core_schema.statuses`
- * (as the DBA defined it on 2026-11-05), mirroring `CoreStatus` on the backend.
- * The two lists have to stay in step.
- */
-export enum CoreStatus {
-  DRAFT = 'DRAFT',
-  SUBMITTED = 'SUBMITTED',
-  APPROVED = 'APPROVED',
-  CONTROL_NUMBER_REQUESTED = 'CONTROL_NUMBER_REQUESTED',
-  WAITING_FOR_CONTROL_NUMBER = 'WAITING_FOR_CONTROL_NUMBER',
-  WAITING_FOR_PAYMENT = 'WAITING_FOR_PAYMENT',
-  PARTIALLY_PAID = 'PARTIALLY_PAID',
-  FULL_PAID = 'FULL_PAID',
-  OVERPAID = 'OVERPAID',
-  EXACTLY_PAID = 'EXACTLY_PAID',
-  PARTIALLY_SETTLED = 'PARTIALLY_SETTLED',
-  FULL_SETTLED = 'FULL_SETTLED',
-  CANCELLED = 'CANCELLED',
-  EXPIRED = 'EXPIRED',
-  CREATED = 'CREATED',
-  PENDING = 'PENDING',
-  FORWARDED = 'FORWARDED',
-  PASSED = 'PASSED',
-  FAILED = 'FAILED',
-  WIP = 'WIP',
-  VALIDATED = 'VALIDATED',
-  RETURNED = 'RETURNED',
-  INSPECTION_REQUIRED = 'INSPECTION_REQUIRED',
-  INSPECTED = 'INSPECTED',
-  REJECTED = 'REJECTED',
-  CONTROL_NUMBER_REJECTED = 'CONTROL_NUMBER_REJECTED',
-  CERTIFICATE_ISSUED = 'CERTIFICATE_ISSUED',
-  DISCREPANCY_ISSUED = 'DISCREPANCY_ISSUED',
-  CERTIFICATE_REVISED = 'CERTIFICATE_REVISED',
-  NEEDS_CORRECTION = 'NEEDS_CORRECTION',
-  UNDER_REVIEW = 'UNDER_REVIEW',
-  RESERVED = 'RESERVED',
-  DEPOSIT_PAID = 'DEPOSIT_PAID',
-  AGREEMENT_SIGNED = 'AGREEMENT_SIGNED',
-  COMPLETED = 'COMPLETED',
-  IN_REVIEW = 'IN_REVIEW',
-}
-
-export const CORE_STATUS_OPTIONS: Option[] = Object.values(CoreStatus).map((value) => ({
-  value,
-  // Spelt out: title-casing the label would read "Wip".
-  label: value === CoreStatus.WIP ? 'Work in Progress' : (getDisplayName(value) as string),
-}));
 
 /**
  * A GePG result code: the number itself, and what it is called.
