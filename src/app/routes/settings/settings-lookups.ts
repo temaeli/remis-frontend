@@ -2728,10 +2728,10 @@ export const INSTALLMENT = defineLookup({
     {
       key: 'installments',
       label: 'Installments',
-      hint: 'Greater than zero',
-      type: FieldType.input,
-      inputType: 'number',
-      min: 0,
+      hint: 'Greater than zero, e.g. 0.23',
+      // Decimal, to match the numeric(50,6) column: up to six decimal places.
+      type: FieldType.decimal,
+      decimals: 6,
       validations: [VALIDATOR_REQUIRED],
     },
     // CHECKed by the table and refused by the backend the wrong way round.
