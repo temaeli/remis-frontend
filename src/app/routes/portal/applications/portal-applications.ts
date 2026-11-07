@@ -8,6 +8,7 @@ import { gql } from '@apollo/client/core';
 import { PageHeaderComponent } from '@shared/components/page-header/page-header.component';
 import { BaseComponent } from '@shared/components/base-componet/base-component';
 import { responseGqlFields } from '@shared/fetch/graphql.constants';
+import { getDisplayName } from '@shared/components/view-component/view.helpers';
 
 /** A service open for applications: an approved workflow. */
 interface ApplicationService {
@@ -21,7 +22,9 @@ interface Application {
   id: string;
   assignedNumber: string;
   createdAt?: string;
-  workflowDefinition?: { id: string; name?: string };
+  /** From the latest action on the case; SUBMITTED until someone acts on it. */
+  status?: string;
+  workflowDefinition?: { id: string; name?: string; applicationType?: string };
 }
 
 const APPLICATION_SERVICES = gql`
@@ -40,9 +43,11 @@ const MY_APPLICATIONS = gql`
       id
       assignedNumber
       createdAt
+      status
       workflowDefinition {
         id
         name
+        applicationType
       }
     }
   }
@@ -122,7 +127,9 @@ const SUBMIT_APPLICATION = gql`
               <tr class="border-b">
                 <th scope="col" class="py-2 pr-4">Application Number</th>
                 <th scope="col" class="py-2 pr-4">Service</th>
-                <th scope="col" class="py-2">Applied On</th>
+                <th scope="col" class="py-2 pr-4">Application Type</th>
+                <th scope="col" class="py-2 pr-4">Applied On</th>
+                <th scope="col" class="py-2">Status</th>
               </tr>
             </thead>
             <tbody>
@@ -130,7 +137,13 @@ const SUBMIT_APPLICATION = gql`
                 <tr class="border-b last:border-0">
                   <td class="py-2 pr-4 font-medium">{{ application.assignedNumber }}</td>
                   <td class="py-2 pr-4">{{ application.workflowDefinition?.name }}</td>
-                  <td class="py-2">{{ application.createdAt | date: 'mediumDate' }}</td>
+                  <td class="py-2 pr-4">{{ label(application.workflowDefinition?.applicationType) }}</td>
+                  <td class="py-2 pr-4">{{ application.createdAt | date: 'mediumDate' }}</td>
+                  <td class="py-2">
+                    <span class="rounded-full px-2 py-0.5 text-xs font-medium" [class]="statusClass(application.status)">
+                      {{ label(application.status) }}
+                    </span>
+                  </td>
                 </tr>
               }
             </tbody>
@@ -153,6 +166,32 @@ export class PortalApplications extends BaseComponent implements OnInit {
   readonly selectedService = signal<string | null>(null);
   readonly submitting = signal(false);
   readonly lastNumber = signal<string | null>(null);
+
+  /** RENT_PURCHASES → "Rent Purchases". */
+  label(value?: string): string {
+    return value ? (getDisplayName(value) as string) : '';
+  }
+
+  /** Green when done, red when refused, amber while waiting on the applicant, blue otherwise. */
+  statusClass(status?: string): string {
+    switch (status) {
+      case 'APPROVED':
+      case 'COMPLETED':
+      case 'CERTIFICATE_ISSUED':
+        return 'bg-green-100 text-green-800';
+      case 'REJECTED':
+      case 'CANCELLED':
+      case 'FAILED':
+      case 'EXPIRED':
+        return 'bg-red-100 text-red-800';
+      case 'RETURNED':
+      case 'NEEDS_CORRECTION':
+      case 'WAITING_FOR_PAYMENT':
+        return 'bg-amber-100 text-amber-800';
+      default:
+        return 'bg-blue-100 text-blue-800';
+    }
+  }
 
   ngOnInit(): void {
     this.loadServices();
