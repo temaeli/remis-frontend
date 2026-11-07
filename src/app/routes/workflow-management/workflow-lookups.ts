@@ -519,6 +519,9 @@ export const WORKFLOW_DEFINITION = defineLookup({
    * PURCHASES, since a route filed under the wrong type is not something anyone
    * would notice.
    *
+   * There is no Workflow Key field: the backend fills the key from the application
+   * type (RENT, then RENT-2 for a second Rent workflow). It still shows on the list.
+   *
    * There is no status control. The backend defaults a new route to DRAFT and
    * ignores an APPROVED sent through the save — approving is its own mutation
    * behind its own permission. The column is still read and shown on the list.
@@ -536,13 +539,6 @@ export const WORKFLOW_DEFINITION = defineLookup({
       hint: 'What people pick this route by when they start an application. Must be unique',
       type: FieldType.input,
       validations: [VALIDATOR_REQUIRED],
-      class: 'col-span-full',
-    },
-    {
-      key: 'workflowKey',
-      label: 'Workflow Key',
-      hint: 'Leave blank to generate',
-      type: FieldType.input,
       class: 'col-span-full',
     },
     {
