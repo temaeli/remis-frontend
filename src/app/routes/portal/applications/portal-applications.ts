@@ -6,6 +6,8 @@ import { BaseComponent } from '@shared/components/base-componet/base-component';
 import { DataGridComponent } from '@shared/components/data-grid/data-grid.component';
 import { GridKeyColumn, GridParameter } from '@shared/components/data-grid/data-grid.interfaces';
 import { ActionButton } from '@shared/components/action-buttons/action-buttons.inteface';
+import { DetailsComponent } from '@shared/components/details/details.component';
+import { DetailsParameter } from '@shared/components/details/details.interface';
 import { FormComponent } from '@shared/components/generic-form/form.component';
 import { FormParameters } from '@shared/components/generic-form/form.interface';
 import { FieldType } from '@shared/components/generic-form/field.interface';
@@ -24,10 +26,11 @@ interface ApplicationService {
 interface Application {
   id: string;
   assignedNumber: string;
+  description?: string;
   createdAt?: string;
   /** From the latest action on the case; SUBMITTED until someone acts on it. */
   status?: string;
-  workflowDefinition?: { id: string; name?: string; applicationType?: string };
+  workflowDefinition?: { id: string; name?: string; description?: string; applicationType?: string };
 }
 
 const APPLICATION_SERVICES = gql`
@@ -45,11 +48,13 @@ const MY_APPLICATIONS = gql`
     myApplications {
       id
       assignedNumber
+      description
       createdAt
       status
       workflowDefinition {
         id
         name
+        description
         applicationType
       }
     }
@@ -133,12 +138,21 @@ export class PortalApplications extends BaseComponent implements OnInit {
       valueFn: (row) => getDisplayName(row?.status),
       valueClassMapper: (row) => statusClass(row?.status),
     },
+    'actions',
   ];
 
   gridParameter: GridParameter = {
     title: 'My Applications',
     icon: 'process',
     keyColumns: this.keyColumns,
+    actionButtons: [
+      {
+        icon: 'view',
+        label: 'View',
+        toolTip: 'View the application',
+        click: (row: Application) => this.openDetails(row),
+      },
+    ],
     gridData: this.rows$,
     noContentLabel: 'You have no applications yet. Use Apply to make one.',
   };
@@ -146,6 +160,27 @@ export class PortalApplications extends BaseComponent implements OnInit {
   ngOnInit(): void {
     this.loadApplications();
     this.subs.add(application$.subscribe(() => this.loadApplications()));
+  }
+
+  /** One application's details in a modal. */
+  private openDetails(application: Application): void {
+    const when = application?.createdAt;
+    const details: DetailsParameter = {
+      title: `Application ${application?.assignedNumber ?? ''}`,
+      showHeader: true,
+      showFirstGroupHeader: false,
+      entity: {
+        applicationNumber: application?.assignedNumber,
+        service: application?.workflowDefinition?.name,
+        applicationType: getDisplayName(application?.workflowDefinition?.applicationType ?? ''),
+        status: getDisplayName(application?.status ?? ''),
+        appliedOn: when ? new Date(when).toLocaleString() : undefined,
+        description: application?.description,
+        aboutTheService: application?.workflowDefinition?.description,
+      },
+    };
+
+    this.vs?.openModal(DetailsComponent, details, '96%', 'auto', { maxWidth: '720px' });
   }
 
   private openApplyModal(): void {
