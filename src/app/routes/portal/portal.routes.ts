@@ -23,6 +23,12 @@ export const PORTAL_ROUTES: TypedRoutes = [
     loadComponent: () =>
       import('./applications/portal-applications').then((m) => m.PortalApplications),
   },
+  {
+    path: 'applications/:id',
+    data: { isMenu: false, name: 'Application Details', visibleFor: ['external'] },
+    loadComponent: () =>
+      import('./applications/portal-application').then((m) => m.PortalApplication),
+  },
 ];
 
 export default PORTAL_ROUTES;
