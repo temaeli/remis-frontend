@@ -1389,6 +1389,7 @@ export const PROCESS = defineLookup({
     isApproved
     applicationType
   }
+  status
 `,
   extraColumns: [
     'workflowDefinition.name as Workflow',
@@ -1398,6 +1399,8 @@ export const PROCESS = defineLookup({
       header: 'Application Type',
       valueFn: (row) => getDisplayName(row?.workflowDefinition?.applicationType),
     },
+    // Worked out by the backend from the latest action; SUBMITTED until someone acts.
+    enumColumn('status', 'Status'),
   ],
   toModel: (data) => ({
     ...codeToModel(data),
