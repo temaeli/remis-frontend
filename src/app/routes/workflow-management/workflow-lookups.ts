@@ -278,6 +278,18 @@ const ALL_WORKFLOW_DEFINITIONS = gql`
     allWorkflowDefinitions {
       id
       workflowKey
+      name
+    }
+  }
+`;
+
+/** Only the signed-off routes: the ones a case may be opened on. */
+const APPROVED_WORKFLOW_DEFINITIONS = gql`
+  query approvedWorkflowDefinitions {
+    approvedWorkflowDefinitions {
+      id
+      workflowKey
+      name
     }
   }
 `;
@@ -290,6 +302,27 @@ const ALL_BIO_DATA = gql`
     }
   }
 `;
+
+/** The people on a step, linked one at a time. */
+const WORKFLOW_STEP_PEOPLE_LINK: EntityLinkConfig = {
+  entity: 'WorkflowStepBioData',
+  byOwnerQuery: 'workflowStepBioDataByStep',
+  ownerArg: 'workflowStepUid',
+  targetArg: 'bioDataUid',
+  field: 'bioData',
+  label: 'Person',
+  pluralLabel: 'People',
+  icon: 'person',
+  permission: 'WORKFLOW_STEP_BIO_DATA',
+  optionsQuery: ALL_BIO_DATA,
+  // bio_data is not a CoreNamedEntity — no assignedNumber to select.
+  targetGqlFields: `
+    id
+    uid: id
+    name
+  `,
+  columns: ['index', 'bioData.name as Person', 'actions'],
+};
 
 //  The drill-downs. Each lists what belongs to the record on screen, and pairs
 //  with a lookupChildPanel below.
@@ -469,13 +502,14 @@ export const WORKFLOW_DEFINITION = defineLookup({
   createdAt
 `,
   // workflowKey rather than assignedNumber, and the DTO spells it the same way,
-  // so no rename is needed here.
-  // name and description were dropped from this table — the key is all that
-  // identifies a route now.
+  // so no rename is needed here. name and description are back (the DBA's DDL of
+  // 2026-11-07), and the name is what a person picks a route by.
   descriptiveGqlFields: `
   workflowKey
+  name
+  description
 `,
-  nameKey: 'workflowKey',
+  nameKey: 'name',
   /**
    * Declared here rather than through `extraFields`, which the shared form always
    * appends after this block — Application Type has to lead, so it lives in it.
@@ -497,14 +531,31 @@ export const WORKFLOW_DEFINITION = defineLookup({
       class: 'col-span-full',
     },
     {
+      key: 'name',
+      label: 'Name',
+      hint: 'What people pick this route by when they start an application. Must be unique',
+      type: FieldType.input,
+      validations: [VALIDATOR_REQUIRED],
+      class: 'col-span-full',
+    },
+    {
       key: 'workflowKey',
       label: 'Workflow Key',
-      hint: 'The only thing naming this route — name and description were dropped from the table. Leave blank to generate',
+      hint: 'Leave blank to generate',
       type: FieldType.input,
       class: 'col-span-full',
     },
+    {
+      key: 'description',
+      label: 'Description',
+      hint: 'Must be unique',
+      type: FieldType.textarea,
+      rows: 2,
+      validations: [VALIDATOR_REQUIRED],
+      class: 'col-span-full',
+    },
   ],
-  baseColumns: ['index', 'workflowKey as Key'],
+  baseColumns: ['index', 'name', 'workflowKey as Key'],
   extraGqlFields: `
   isApproved
   status
@@ -605,6 +656,7 @@ export const WORKFLOW_STEP = defineLookup({
     id
     uid: id
     workflowKey
+    name
   }
 `,
   extraFields: [
@@ -612,7 +664,7 @@ export const WORKFLOW_STEP = defineLookup({
     // than optional: the database default is a hardcoded workflow id, so a step
     // saved without one quietly joins whichever route that names.
     refSelect('workflowDefinitionUid', 'Workflow', ALL_WORKFLOW_DEFINITIONS, {
-      labelKey: 'workflowKey',
+      labelKey: 'name',
       hint: 'The route this step stands on. Its connections must be drawn on the same one',
     }),
     {
@@ -698,7 +750,7 @@ export const WORKFLOW_STEP = defineLookup({
   ],
   extraColumns: [
     { field: 'sequence', header: 'Seq' },
-    'workflowDefinition.workflowKey as Workflow',
+    'workflowDefinition.name as Workflow',
     enumColumn('actionType', 'Action'),
     enumColumn('newStatus', 'Resulting Status'),
     flagColumn('hasParent', 'Has Parent'),
@@ -728,6 +780,9 @@ export const WORKFLOW_STEP = defineLookup({
     lookupChildPanel(comp, () => WORKFLOW_STEP_ACTION_TYPE, WORKFLOW_STEP_ACTION_TYPES_BY_STEP, {
       stepUid: record?.id,
     }),
+    // The people named on this step (workflow_steps_bio_data, the DBA's DDL of
+    // 2026-11-07). The step cannot be deleted while anyone is linked.
+    ...entityLinkPanels(comp, [WORKFLOW_STEP_PEOPLE_LINK], record?.id),
     // What reaching this step charges. A link rather than a child: the template
     // is maintained under Settings and may be raised by more than one step, so
     // this panel joins an existing one instead of creating another.
@@ -1013,7 +1068,7 @@ export const WORKFLOW_STEP_CONNECTION = defineLookup({
   baseFields: [
     { key: 'id', type: FieldType.input, visible: false },
     refSelect('workflowDefinitionUid', 'Workflow', ALL_WORKFLOW_DEFINITIONS, {
-      labelKey: 'workflowKey',
+      labelKey: 'name',
       hint: 'An approved workflow can no longer be redrawn',
     }),
     refSelect('parentUid', 'From Step', ALL_WORKFLOW_STEPS),
@@ -1049,6 +1104,7 @@ export const WORKFLOW_STEP_CONNECTION = defineLookup({
     id
     uid: id
     workflowKey
+    name
     isApproved
   }
   parent {
@@ -1061,7 +1117,7 @@ export const WORKFLOW_STEP_CONNECTION = defineLookup({
   }
 `,
   extraColumns: [
-    'workflowDefinition.workflowKey as Workflow',
+    'workflowDefinition.name as Workflow',
     'parent.name as From',
     'child.name as To',
   ],
@@ -1235,6 +1291,7 @@ export const STEP_ACTION_EXECUTION = defineLookup({
     id
     uid: id
     workflowKey
+    name
   }
   currentStep {
     ${refFields}
@@ -1255,7 +1312,7 @@ export const STEP_ACTION_EXECUTION = defineLookup({
 `,
   extraFields: [
     refSelect('workflowDefinitionUid', 'Workflow', ALL_WORKFLOW_DEFINITIONS, {
-      labelKey: 'workflowKey',
+      labelKey: 'name',
     }),
     refSelect('currentStepUid', 'Step Acted On', ALL_WORKFLOW_STEPS, {
       hint: 'Where the record stood when the action was taken',
@@ -1274,7 +1331,7 @@ export const STEP_ACTION_EXECUTION = defineLookup({
     roleSelect('Acted Under Role'),
   ],
   extraColumns: [
-    'workflowDefinition.workflowKey as Workflow',
+    'workflowDefinition.name as Workflow',
     'currentStep.name as From',
     'workflowStep.name as To',
     'workflowStepAction.name as Action',
@@ -1316,25 +1373,29 @@ export const PROCESS = defineLookup({
   pluralLabel: 'Cases',
   subtitle: 'What is travelling each route, and how far it has got',
   icon: 'process',
-  baseFields: codedFields(),
+  // The workflow comes first: a person picks the route, then fills the rest in
+  // (the DBA, 2026-11-07). Only approved routes are offered, since only they
+  // can carry a case. In baseFields because extraFields always come after them.
+  baseFields: [
+    refSelect('workflowDefinitionUid', 'Workflow', APPROVED_WORKFLOW_DEFINITIONS, {
+      labelKey: 'name',
+      hint: 'Choose the route first, then fill in the rest',
+    }),
+    ...codedFields(),
+  ],
   baseColumns: codedColumns,
   extraGqlFields: `
   workflowDefinition {
     id
     uid: id
     workflowKey
+    name
     isApproved
     applicationType
   }
 `,
-  extraFields: [
-    refSelect('workflowDefinitionUid', 'Workflow', ALL_WORKFLOW_DEFINITIONS, {
-      labelKey: 'workflowKey',
-      hint: 'Only an approved route can carry a case',
-    }),
-  ],
   extraColumns: [
-    'workflowDefinition.workflowKey as Workflow',
+    'workflowDefinition.name as Workflow',
     // Not enumColumn: that reads a flat key off the row, and this one is nested.
     {
       field: 'workflowDefinition.applicationType',
