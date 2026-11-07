@@ -1,14 +1,17 @@
-import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
+import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { gql } from '@apollo/client/core';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { PageHeaderComponent } from '@shared/components/page-header/page-header.component';
 import { BaseComponent } from '@shared/components/base-componet/base-component';
-import { responseGqlFields } from '@shared/fetch/graphql.constants';
+import { DataGridComponent } from '@shared/components/data-grid/data-grid.component';
+import { GridKeyColumn, GridParameter } from '@shared/components/data-grid/data-grid.interfaces';
+import { ActionButton } from '@shared/components/action-buttons/action-buttons.inteface';
+import { FormComponent } from '@shared/components/generic-form/form.component';
+import { FormParameters } from '@shared/components/generic-form/form.interface';
+import { FieldType } from '@shared/components/generic-form/field.interface';
+import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
 import { getDisplayName } from '@shared/components/view-component/view.helpers';
+import { responseGqlFields } from '@shared/fetch/graphql.constants';
 
 /** A service open for applications: an approved workflow. */
 interface ApplicationService {
@@ -64,96 +67,36 @@ const SUBMIT_APPLICATION = gql`
   }
 `;
 
+/** Fires after an application is made: closes the modal and reloads the table. */
+const application$ = new Subject<Application | undefined>();
+
+const DONE = ['APPROVED', 'COMPLETED', 'CERTIFICATE_ISSUED'];
+const REFUSED = ['REJECTED', 'CANCELLED', 'FAILED', 'EXPIRED'];
+const WAITING_ON_APPLICANT = ['RETURNED', 'NEEDS_CORRECTION', 'WAITING_FOR_PAYMENT'];
+
+/** Green when done, red when refused, amber while waiting on the applicant, blue otherwise. */
+const statusClass = (status?: string): string =>
+  DONE.includes(status ?? '')
+    ? 'text-success'
+    : REFUSED.includes(status ?? '')
+      ? 'text-danger'
+      : WAITING_ON_APPLICANT.includes(status ?? '')
+        ? 'text-amber-600'
+        : 'text-blue-600';
+
 /**
- * The external user's applications. They pick a service and apply; the backend
- * opens the case and answers with its application number, e.g. RENT-2026-000123.
+ * The external user's applications, in the same table as the staff lists. Apply
+ * opens a modal where they pick a service; the backend opens the case and gives
+ * it an application number, e.g. RNT-2026-000123.
  */
 @Component({
   selector: 'app-portal-applications',
-  imports: [PageHeaderComponent, FormsModule, MatButtonModule, MatFormFieldModule, MatSelectModule, DatePipe],
+  imports: [PageHeaderComponent, DataGridComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="size-full flex-1 flex flex-col gap-4">
-      <page-header [title]="title" [subtitle]="subtitle" />
-
-      <section class="w-full rounded-lg bg-white p-6 flex flex-col gap-4" aria-labelledby="apply-heading">
-        <h2 id="apply-heading" class="text-base font-semibold">Apply for a Service</h2>
-
-        @if (services().length) {
-          <div class="flex flex-wrap items-start gap-4">
-            <mat-form-field appearance="outline" class="w-full max-w-md">
-              <mat-label>Service</mat-label>
-              <mat-select
-                [ngModel]="selectedService()"
-                (ngModelChange)="selectedService.set($event)"
-                [disabled]="submitting()"
-              >
-                @for (service of services(); track service.id) {
-                  <mat-option [value]="service.id">{{ service.name }}</mat-option>
-                }
-              </mat-select>
-              <mat-hint>Choose what you are applying for</mat-hint>
-            </mat-form-field>
-
-            <button
-              mat-flat-button
-              color="primary"
-              type="button"
-              class="mt-2"
-              [disabled]="!selectedService() || submitting()"
-              (click)="apply()"
-            >
-              {{ submitting() ? 'Applying…' : 'Apply' }}
-            </button>
-          </div>
-        } @else {
-          <p class="text-sm text-gray-600">No services are open for applications right now.</p>
-        }
-
-        @if (lastNumber(); as number) {
-          <p class="rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-900" role="status">
-            Your application has been received. Your application number is
-            <strong>{{ number }}</strong>. Keep it for your records.
-          </p>
-        }
-      </section>
-
-      <section class="w-full rounded-lg bg-white p-6 flex flex-col gap-3" aria-labelledby="mine-heading">
-        <h2 id="mine-heading" class="text-base font-semibold">My Applications</h2>
-
-        @if (applications().length) {
-          <table class="w-full text-left text-sm">
-            <thead>
-              <tr class="border-b">
-                <th scope="col" class="py-2 pr-4">Application Number</th>
-                <th scope="col" class="py-2 pr-4">Service</th>
-                <th scope="col" class="py-2 pr-4">Application Type</th>
-                <th scope="col" class="py-2 pr-4">Applied On</th>
-                <th scope="col" class="py-2">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (application of applications(); track application.id) {
-                <tr class="border-b last:border-0">
-                  <td class="py-2 pr-4 font-medium">{{ application.assignedNumber }}</td>
-                  <td class="py-2 pr-4">{{ application.workflowDefinition?.name }}</td>
-                  <td class="py-2 pr-4">{{ label(application.workflowDefinition?.applicationType) }}</td>
-                  <td class="py-2 pr-4">{{ application.createdAt | date: 'mediumDate' }}</td>
-                  <td class="py-2">
-                    <span class="rounded-full px-2 py-0.5 text-xs font-medium" [class]="statusClass(application.status)">
-                      {{ label(application.status) }}
-                    </span>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        } @else {
-          <p class="text-sm text-gray-600">
-            You have no applications yet. Applications you make will be listed here.
-          </p>
-        }
-      </section>
+    <div class="size-full flex-1 flex flex-col gap-3">
+      <page-header [title]="title" [subtitle]="subtitle" [actionButtons]="actionButtons" />
+      <data-grid class="grow flex flex-col" theme="simple" [gridParameter]="gridParameter" />
     </div>
   `,
 })
@@ -161,72 +104,89 @@ export class PortalApplications extends BaseComponent implements OnInit {
   override title = 'Applications';
   override subtitle = 'What you have applied for, and where each stands';
 
-  readonly services = signal<ApplicationService[]>([]);
-  readonly applications = signal<Application[]>([]);
-  readonly selectedService = signal<string | null>(null);
-  readonly submitting = signal(false);
-  readonly lastNumber = signal<string | null>(null);
+  private readonly rows$ = new BehaviorSubject<Application[]>([]);
 
-  /** RENT_PURCHASES → "Rent Purchases". */
-  label(value?: string): string {
-    return value ? (getDisplayName(value) as string) : '';
-  }
+  override actionButtons: ActionButton[] = [
+    {
+      icon: 'add',
+      label: 'Apply',
+      toolTip: 'Apply for a service',
+      class: 'btn-add-primary',
+      click: () => this.openApplyModal(),
+      permissions: ['ROLE_CREATE_APPLICATION'],
+    },
+  ];
 
-  /** Green when done, red when refused, amber while waiting on the applicant, blue otherwise. */
-  statusClass(status?: string): string {
-    switch (status) {
-      case 'APPROVED':
-      case 'COMPLETED':
-      case 'CERTIFICATE_ISSUED':
-        return 'bg-green-100 text-green-800';
-      case 'REJECTED':
-      case 'CANCELLED':
-      case 'FAILED':
-      case 'EXPIRED':
-        return 'bg-red-100 text-red-800';
-      case 'RETURNED':
-      case 'NEEDS_CORRECTION':
-      case 'WAITING_FOR_PAYMENT':
-        return 'bg-amber-100 text-amber-800';
-      default:
-        return 'bg-blue-100 text-blue-800';
-    }
-  }
+  keyColumns: GridKeyColumn[] = [
+    'index',
+    'assignedNumber as Application Number',
+    'workflowDefinition.name as Service',
+    {
+      field: 'workflowDefinition.applicationType',
+      header: 'Application Type',
+      valueFn: (row) => getDisplayName(row?.workflowDefinition?.applicationType),
+    },
+    { field: 'createdAt', header: 'Applied On', type: 'date' },
+    {
+      field: 'status',
+      header: 'Status',
+      valueFn: (row) => getDisplayName(row?.status),
+      valueClassMapper: (row) => statusClass(row?.status),
+    },
+  ];
+
+  gridParameter: GridParameter = {
+    title: 'My Applications',
+    icon: 'process',
+    keyColumns: this.keyColumns,
+    gridData: this.rows$,
+    noContentLabel: 'You have no applications yet. Use Apply to make one.',
+  };
 
   ngOnInit(): void {
-    this.loadServices();
     this.loadApplications();
+    this.subs.add(application$.subscribe(() => this.loadApplications()));
   }
 
-  async apply(): Promise<void> {
-    const workflowDefinitionUid = this.selectedService();
-    if (!workflowDefinitionUid) return;
-
-    this.submitting.set(true);
-    this.lastNumber.set(null);
-    try {
-      await this.fs.fetch({
-        notify: true,
-        mutation: SUBMIT_APPLICATION,
-        variables: { workflowDefinitionUid },
-        successFn: (res: any) => {
-          this.lastNumber.set(res?.data?.assignedNumber ?? null);
-          this.selectedService.set(null);
-          this.loadApplications();
+  private openApplyModal(): void {
+    const formParameter: FormParameters = {
+      title: 'Apply for a Service',
+      model: {},
+      closeAction$: application$,
+      fields: [
+        {
+          key: 'workflowDefinitionUid',
+          label: 'Service',
+          hint: 'Choose what you are applying for',
+          type: FieldType.select,
+          optionsVariables: {
+            valueKey: 'id',
+            fetchParameter: { query: APPLICATION_SERVICES },
+            mapFunction: (option: ApplicationService) => ({
+              ...option,
+              label: option.name,
+              value: option.id,
+            }),
+          },
+          validations: [VALIDATOR_REQUIRED],
+          class: 'col-span-full',
         },
-      });
-    } finally {
-      this.submitting.set(false);
-    }
-  }
+      ],
+      onSubmit: async (value: { workflowDefinitionUid?: string }) => {
+        await this.fs.fetch({
+          notify: true,
+          mutation: SUBMIT_APPLICATION,
+          variables: { workflowDefinitionUid: value?.workflowDefinitionUid },
+          successFn: (res: any) => application$.next(res?.data),
+        });
+      },
+    };
 
-  private async loadServices(): Promise<void> {
-    const list = await this.fs.fetch({ query: APPLICATION_SERVICES, list: true, fetchPolicy: 'network-only' });
-    this.services.set(Array.isArray(list) ? list : []);
+    this.vs?.openModal(FormComponent, formParameter, '40%');
   }
 
   private async loadApplications(): Promise<void> {
     const list = await this.fs.fetch({ query: MY_APPLICATIONS, list: true, fetchPolicy: 'network-only' });
-    this.applications.set(Array.isArray(list) ? list : []);
+    this.rows$.next(Array.isArray(list) ? list : []);
   }
 }
