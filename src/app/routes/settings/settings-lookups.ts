@@ -1339,74 +1339,6 @@ export const GEPG_END_POINT = defineLookup({
 });
 
 /**
- * The client id and secret each GePG endpoint is called with
- * (`gepg_end_points_passwords`). One per endpoint. The secret is never sent
- * back by the backend: the list shows only whether one is stored, and an edit
- * left blank keeps it.
- */
-export const GEPG_END_POINT_PASSWORD = defineLookup({
-  slug: 'gepg-end-point-passwords',
-  entity: 'GepgEndPointPassword',
-  entityPlural: 'GepgEndPointPasswords',
-  permission: 'GEPG_END_POINT_PASSWORD',
-  label: 'GePG Endpoint Credentials',
-  pluralLabel: 'GePG Endpoint Credentials',
-  subtitle: 'The client id and secret each GePG endpoint is called with',
-  icon: 'password',
-  extraGqlFields: `
-  clientId
-  hasClientSecret
-  gepgEndPoint {
-    id
-    uid: id
-    assignedCode
-    gepgEndPointType
-  }
-`,
-  extraFields: [
-    {
-      key: 'gepgEndPointUid',
-      label: 'GePG Endpoint',
-      hint: 'Each endpoint has one set of credentials',
-      type: FieldType.select,
-      optionsVariables: {
-        labelKey: 'gepgEndPointType',
-        valueKey: 'id',
-        fetchParameter: { query: GEPG_END_POINT.gql.all },
-      },
-      validations: [VALIDATOR_REQUIRED],
-      class: 'col-span-full',
-    },
-    {
-      key: 'clientId',
-      label: 'Client ID',
-      type: FieldType.input,
-      validations: [VALIDATOR_REQUIRED],
-      class: 'col-span-full',
-    },
-    {
-      key: 'clientSecret',
-      label: 'Client Secret',
-      hint: 'Required for new credentials. When editing, leave blank to keep the stored secret',
-      type: FieldType.input,
-      inputType: 'password',
-      class: 'col-span-full',
-    },
-  ],
-  extraColumns: [
-    { field: 'gepgEndPoint', header: 'Endpoint', valueFn: (row) => getDisplayName(row?.gepgEndPoint?.gepgEndPointType) },
-    { field: 'clientId', header: 'Client ID' },
-    {
-      field: 'hasClientSecret',
-      header: 'Secret',
-      valueFn: (row) => (row?.hasClientSecret ? 'Stored' : 'Missing'),
-    },
-  ],
-  // The secret is never loaded into the form; blank keeps the stored one.
-  toModel: (data) => ({ gepgEndPointUid: data?.gepgEndPoint?.id, clientSecret: '' }),
-});
-
-/**
  * The three protocol headers every GePG request carries: `Gepg-Com` names the
  * operation, `Gepg-Code` identifies us as the service provider, and `Gepg-Alg`
  * names the signing algorithm.
@@ -4806,7 +4738,6 @@ export const BILLING_LOOKUPS: LookupModule[] = [
   DISCOUNT,
   GEPG_BILL_TYPE,
   GEPG_END_POINT,
-  GEPG_END_POINT_PASSWORD,
   GEPG_PAY_TYPE,
   HEADERS_FOR_NORMAL_BILL,
   HEADERS_FOR_BILL_CHANGE,
