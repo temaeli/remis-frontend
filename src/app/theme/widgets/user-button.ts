@@ -59,8 +59,9 @@ export class UserButton extends BaseComponent implements OnInit {
           {
             icon: 'graduate',
             label: 'My Profile',
-            click: (user: User) => {
-              if (user?.clientType) {
+            click: () => {
+              // External users have their own profile in the portal.
+              if (this.auth.userType() === 'external') {
                 this.router.navigateByUrl('portal/profile');
               } else {
                 this.router.navigateByUrl('user/profile');
