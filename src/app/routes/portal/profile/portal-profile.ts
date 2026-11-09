@@ -1,0 +1,197 @@
+import { ChangeDetectionStrategy, Component, OnInit, computed, signal } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+import { MatTabsModule } from '@angular/material/tabs';
+import { PageHeaderComponent } from '@shared/components/page-header/page-header.component';
+import { BaseComponent } from '@shared/components/base-componet/base-component';
+import {
+  MY_PROFILE_COMPLETENESS,
+  MY_PROFILE_DETAILS,
+  MyProfileDetails,
+  ProfileCompleteness,
+} from './profile.graphql';
+import { ProfilePersonal } from './tabs/profile-personal';
+import { ProfileContact } from './tabs/profile-contact';
+import { ProfileTin } from './tabs/profile-tin';
+import { ProfileAttachments } from './tabs/profile-attachments';
+import { ProfileBusiness } from './tabs/profile-business';
+import { ProfileDeclaration } from './tabs/profile-declaration';
+
+/**
+ * The external user's profile: who they are, how to reach them, their TIN,
+ * their documents, the organisations they act for, and the declarations they
+ * accept. Each tab saves on its own.
+ *
+ * Until the profile is complete the other portal pages bring them back here
+ * (profileCompleteGuard), and the banner says what is still missing.
+ */
+@Component({
+  selector: 'app-portal-profile',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    PageHeaderComponent,
+    MatIconModule,
+    MatTabsModule,
+    ProfilePersonal,
+    ProfileContact,
+    ProfileTin,
+    ProfileAttachments,
+    ProfileBusiness,
+    ProfileDeclaration,
+  ],
+  template: `
+    <div class="size-full flex-1 flex flex-col gap-4">
+      <page-header [title]="title" [subtitle]="subtitle" />
+
+      @if (loading()) {
+        <p class="rounded-lg bg-white p-6 text-sm text-gray-600">Loading your profile…</p>
+      } @else if (!details()) {
+        <p class="rounded-lg bg-white p-6 text-sm text-gray-600">
+          Your login has no person record, so there is no profile to show. Contact us to have one created.
+        </p>
+      } @else {
+        <!-- Header card -->
+        <div class="rounded-2xl overflow-hidden shadow-sm bg-white">
+          <div class="h-16 bg-gradient-to-br from-primary-900 via-primary-700 to-primary-400"></div>
+          <div class="px-6 pb-5 flex flex-wrap items-end gap-4">
+            <div
+              class="-mt-10 w-20 h-20 rounded-full border-4 border-white bg-primary text-white flex items-center justify-center text-2xl font-bold shadow-md select-none shrink-0"
+              aria-hidden="true"
+            >
+              {{ initials() }}
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-1">
+              <h1 class="m-0 text-xl font-bold text-gray-800 truncate">{{ details()?.fullName || '—' }}</h1>
+              <p class="m-0 text-sm text-gray-500">{{ details()?.email }}</p>
+              <div class="flex flex-wrap gap-2 mt-1">
+                @if (details()?.active !== false) {
+                  <span class="px-3 py-1 rounded-full text-xs font-semibold bg-success/10 text-success">Active</span>
+                } @else {
+                  <span class="px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-500">Inactive</span>
+                }
+                @if (completeness()?.complete) {
+                  <span class="px-3 py-1 rounded-full text-xs font-semibold bg-primary-50 text-primary-800">
+                    Profile complete
+                  </span>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- What is still missing. Until it is all there, the other portal pages bring them back here. -->
+        @if (completeness(); as c) {
+          @if (!c.complete) {
+            <div
+              class="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900"
+              role="status"
+            >
+              <mat-icon class="shrink-0">info_outline</mat-icon>
+              <div>
+                <p class="m-0 font-semibold">Complete your profile to use the rest of the portal</p>
+                <p class="m-0 mt-1 text-sm">Still missing:</p>
+                <ul class="m-0 mt-1 pl-5 text-sm">
+                  @for (item of c.missing; track item) {
+                    <li>{{ item }}</li>
+                  }
+                </ul>
+              </div>
+            </div>
+          }
+        }
+
+        <!-- Tabs: each saves on its own -->
+        <div class="flex-1 bg-white rounded-2xl shadow-sm overflow-hidden">
+          <mat-tab-group animationDuration="0ms" mat-stretch-tabs="false" mat-align-tabs="start">
+            <mat-tab label="Personal Details">
+              <div class="p-5">
+                <app-profile-personal [profile]="details()" (saved)="onSaved($event)" />
+              </div>
+            </mat-tab>
+
+            <mat-tab label="Contact Information">
+              <div class="p-5">
+                <app-profile-contact [profile]="details()" (saved)="onSaved($event)" />
+              </div>
+            </mat-tab>
+
+            <mat-tab label="TIN">
+              <div class="p-5">
+                <app-profile-tin [profile]="details()" (saved)="onSaved($event)" />
+              </div>
+            </mat-tab>
+
+            <mat-tab label="Attachments">
+              <!-- Rendered only when opened, so the documents load then. -->
+              <ng-template matTabContent>
+                <div class="p-5">
+                  <app-profile-attachments (changed)="loadCompleteness()" />
+                </div>
+              </ng-template>
+            </mat-tab>
+
+            <mat-tab label="Business / Entity">
+              <ng-template matTabContent>
+                <div class="p-5">
+                  <app-profile-business />
+                </div>
+              </ng-template>
+            </mat-tab>
+
+            <!-- Last: accepted once everything else is filled in. -->
+            <mat-tab label="Declaration">
+              <ng-template matTabContent>
+                <div class="p-5">
+                  <app-profile-declaration [blockedBy]="missingBeforeDeclaration()" (changed)="loadCompleteness()" />
+                </div>
+              </ng-template>
+            </mat-tab>
+          </mat-tab-group>
+        </div>
+      }
+    </div>
+  `,
+})
+export class PortalProfile extends BaseComponent implements OnInit {
+  override title = 'My Profile';
+  override subtitle = 'Your details, documents and declarations';
+
+  readonly details = signal<MyProfileDetails | null>(null);
+  readonly completeness = signal<ProfileCompleteness | null>(null);
+  readonly loading = signal(true);
+
+  readonly initials = computed(() => {
+    const p = this.details();
+    const first = p?.firstName?.[0] ?? '';
+    const last = p?.thirdName?.[0] ?? '';
+    return (first + last).toUpperCase() || '?';
+  });
+
+  /** The missing items the declaration waits for: everything but the declarations themselves. */
+  readonly missingBeforeDeclaration = computed(() =>
+    (this.completeness()?.missing ?? []).filter((item) => !item.endsWith('(Declaration)')),
+  );
+
+  async ngOnInit(): Promise<void> {
+    try {
+      const details = await this.fs.fetch({ query: MY_PROFILE_DETAILS, fetchPolicy: 'network-only' });
+      this.details.set(details ?? null);
+      await this.loadCompleteness();
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  onSaved(details: MyProfileDetails): void {
+    this.details.set(details);
+    void this.loadCompleteness();
+  }
+
+  async loadCompleteness(): Promise<void> {
+    const status = await this.fs.fetch({
+      query: MY_PROFILE_COMPLETENESS,
+      fetchPolicy: 'network-only',
+      showLoading: false,
+    });
+    this.completeness.set(status ?? null);
+  }
+}
