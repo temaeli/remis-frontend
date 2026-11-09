@@ -30,6 +30,13 @@ export const PORTAL_ROUTES: TypedRoutes = [
       import('./applications/portal-applications').then((m) => m.PortalApplications),
   },
   {
+    path: 'complaints',
+    canActivate: [profileCompleteGuard],
+    data: { isMenu: true, name: 'Complaints', icon: 'feedback', visibleFor: ['external'] },
+    loadComponent: () =>
+      import('./applications/portal-applications').then((m) => m.PortalComplaints),
+  },
+  {
     path: 'applications/:id',
     canActivate: [profileCompleteGuard],
     data: { isMenu: false, name: 'Application Details', visibleFor: ['external'] },

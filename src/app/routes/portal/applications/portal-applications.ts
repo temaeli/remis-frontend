@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
+import { Validators } from '@angular/forms';
 import { gql } from '@apollo/client/core';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { PageHeaderComponent } from '@shared/components/page-header/page-header.component';
@@ -8,7 +9,7 @@ import { GridKeyColumn, GridParameter } from '@shared/components/data-grid/data-
 import { ActionButton } from '@shared/components/action-buttons/action-buttons.inteface';
 import { FormComponent } from '@shared/components/generic-form/form.component';
 import { FormParameters } from '@shared/components/generic-form/form.interface';
-import { FieldType } from '@shared/components/generic-form/field.interface';
+import { FieldConfig, FieldType } from '@shared/components/generic-form/field.interface';
 import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
 import { getDisplayName, navigateRelativeTo } from '@shared/components/view-component/view.helpers';
 import { responseGqlFields } from '@shared/fetch/graphql.constants';
@@ -19,21 +20,61 @@ interface ApplicationService {
   id: string;
   name: string;
   description?: string;
+  applicationType?: string;
+  /** The applicant chooses a unit, which is linked to the application. */
+  needsUnit?: boolean;
+  /** Applying also books the unit, for the amount offered. */
+  booksUnit?: boolean;
+  /** Applying also reserves the unit. */
+  reservesUnit?: boolean;
+}
+
+/** A unit open for applications (its current status is AVAILABLE). */
+interface ApplicationUnit {
+  id: string;
+  name: string;
+  assignedNumber?: string;
+  area?: number;
 }
 
 const APPLICATION_SERVICES = gql`
-  query applicationServices {
-    applicationServices {
+  query applicationServices($feedback: Boolean) {
+    applicationServices(feedback: $feedback) {
       id
       name
       description
+      applicationType
+      needsUnit
+      booksUnit
+      reservesUnit
+    }
+  }
+`;
+
+const APPLICATION_UNITS = gql`
+  query applicationUnits {
+    applicationUnits {
+      id
+      name
+      assignedNumber
+      area
     }
   }
 `;
 
 const SUBMIT_APPLICATION = gql`
-  mutation submitApplication($workflowDefinitionUid: String, $description: String) {
-    submitApplication(workflowDefinitionUid: $workflowDefinitionUid, description: $description) {
+  mutation submitApplication(
+    $workflowDefinitionUid: String
+    $description: String
+    $unitUid: String
+    $offeredAmount: BigDecimal
+  ) {
+    submitApplication(
+      workflowDefinitionUid: $workflowDefinitionUid
+      description: $description
+      unitUid: $unitUid
+      offeredAmount: $offeredAmount
+    ) {
       ${responseGqlFields(`
         id
         assignedNumber
@@ -47,8 +88,12 @@ const application$ = new Subject<Application | undefined>();
 
 /**
  * The external user's applications, in the same table as the staff lists. Apply
- * opens a modal where they pick a service and describe what they want; the
- * backend opens the case and gives it its number (application type + timestamp).
+ * opens a modal where they pick a service and describe what they want. For a
+ * service about a unit (rent, lease, hire, buy, reserve) they also choose an
+ * available unit, and for buying the amount they offer; the backend links the
+ * unit and reserves or books it.
+ *
+ * {@link PortalComplaints} is the same page for complaints and other feedback.
  */
 @Component({
   selector: 'app-portal-applications',
@@ -65,7 +110,15 @@ export class PortalApplications extends BaseComponent implements OnInit {
   override title = 'Applications';
   override subtitle = 'What you have applied for, and where each stands';
 
-  private readonly rows$ = new BehaviorSubject<Application[]>([]);
+  /** False here: services only. The Complaints page sets it to true. */
+  protected feedback = false;
+  protected modalTitle = 'Apply for a Service';
+  protected serviceLabel = 'Service';
+
+  protected readonly rows$ = new BehaviorSubject<Application[]>([]);
+
+  /** The services offered in the modal, by id, so the form can tell what each one asks for. */
+  private readonly services = new Map<string, ApplicationService>();
 
   override actionButtons: ActionButton[] = [
     {
@@ -86,6 +139,11 @@ export class PortalApplications extends BaseComponent implements OnInit {
       field: 'workflowDefinition.applicationType',
       header: 'Application Type',
       valueFn: (row) => getDisplayName(row?.workflowDefinition?.applicationType),
+    },
+    {
+      field: 'linkedUnits',
+      header: 'Unit',
+      valueFn: (row) => (row?.linkedUnits ?? []).map((u: { name?: string }) => u?.name).join(', ') || '—',
     },
     { field: 'createdAt', header: 'Applied On', type: 'date' },
     {
@@ -118,46 +176,92 @@ export class PortalApplications extends BaseComponent implements OnInit {
     this.subs.add(application$.subscribe(() => this.loadApplications()));
   }
 
-  private openApplyModal(): void {
+  protected openApplyModal(): void {
+    const chosen = (id: unknown) => this.services.get(String(id ?? ''));
+    const unitFields: FieldConfig[] = this.feedback
+      ? []
+      : [
+          {
+            key: 'unitUid',
+            label: 'Unit',
+            hint: 'Only units that are available are listed',
+            type: FieldType.select,
+            optionsVariables: {
+              valueKey: 'id',
+              fetchParameter: { query: APPLICATION_UNITS },
+              mapFunction: (unit: ApplicationUnit) => ({
+                ...unit,
+                label: unit.assignedNumber ? `${unit.name} (${unit.assignedNumber})` : unit.name,
+                value: unit.id,
+              }),
+            },
+            validations: [VALIDATOR_REQUIRED],
+            showWhen: [{ key: 'workflowDefinitionUid', checker: (id: unknown) => !!chosen(id)?.needsUnit }],
+            class: 'col-span-full',
+          },
+          {
+            key: 'offeredAmount',
+            label: 'Amount Offered (TZS)',
+            hint: 'What you offer for the unit; it is recorded as your booking',
+            type: FieldType.number,
+            validations: [
+              VALIDATOR_REQUIRED,
+              { name: 'min', message: 'Must be more than 0', validator: Validators.min(1) },
+            ],
+            showWhen: [{ key: 'workflowDefinitionUid', checker: (id: unknown) => !!chosen(id)?.booksUnit }],
+            class: 'col-span-full',
+          },
+        ];
+
     const formParameter: FormParameters = {
-      title: 'Apply for a Service',
+      title: this.modalTitle,
       model: {},
       closeAction$: application$,
       fields: [
         {
           key: 'workflowDefinitionUid',
-          label: 'Service',
-          hint: 'Choose what you are applying for',
+          label: this.serviceLabel,
+          hint: this.feedback ? 'Choose what kind of feedback this is' : 'Choose what you are applying for',
           type: FieldType.select,
           optionsVariables: {
             valueKey: 'id',
-            fetchParameter: { query: APPLICATION_SERVICES },
-            mapFunction: (option: ApplicationService) => ({
-              ...option,
-              label: option.name,
-              value: option.id,
-            }),
+            fetchParameter: { query: APPLICATION_SERVICES, variables: { feedback: this.feedback } },
+            mapFunction: (option: ApplicationService) => {
+              this.services.set(option.id, option);
+              return { ...option, label: option.name, value: option.id };
+            },
           },
           validations: [VALIDATOR_REQUIRED],
           class: 'col-span-full',
         },
+        ...unitFields,
         {
           key: 'description',
           label: 'Description',
-          hint: 'Describe what you are asking for, e.g. your complaint, inquiry or the unit you want',
+          hint: this.feedback
+            ? 'Write your complaint, compliment, inquiry or suggestion'
+            : 'Describe what you are applying for',
           type: FieldType.textarea,
           rows: 4,
           validations: [VALIDATOR_REQUIRED],
           class: 'col-span-full',
         },
       ],
-      onSubmit: async (value: { workflowDefinitionUid?: string; description?: string }) => {
+      onSubmit: async (value: {
+        workflowDefinitionUid?: string;
+        description?: string;
+        unitUid?: string;
+        offeredAmount?: number;
+      }) => {
+        const service = chosen(value?.workflowDefinitionUid);
         await this.fs.fetch({
           notify: true,
           mutation: SUBMIT_APPLICATION,
           variables: {
             workflowDefinitionUid: value?.workflowDefinitionUid,
             description: value?.description,
+            unitUid: service?.needsUnit ? value?.unitUid : null,
+            offeredAmount: service?.booksUnit ? value?.offeredAmount : null,
           },
           successFn: (res: any) => application$.next(res?.data),
         });
@@ -167,8 +271,83 @@ export class PortalApplications extends BaseComponent implements OnInit {
     this.vs?.openModal(FormComponent, formParameter, '40%');
   }
 
-  private async loadApplications(): Promise<void> {
-    const list = await this.fs.fetch({ query: MY_APPLICATIONS, list: true, fetchPolicy: 'network-only' });
+  protected async loadApplications(): Promise<void> {
+    const list = await this.fs.fetch({
+      query: MY_APPLICATIONS,
+      variables: { feedback: this.feedback },
+      list: true,
+      fetchPolicy: 'network-only',
+    });
     this.rows$.next(Array.isArray(list) ? list : []);
   }
+}
+
+/**
+ * Complaints, compliments, inquiries, suggestions and other feedback: the same
+ * table and modal as Applications, limited to the feedback services and with no
+ * unit to choose.
+ */
+@Component({
+  selector: 'app-portal-complaints',
+  imports: [PageHeaderComponent, DataGridComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="size-full flex-1 flex flex-col gap-3">
+      <page-header [title]="title" [subtitle]="subtitle" [actionButtons]="actionButtons" />
+      <data-grid class="grow flex flex-col" theme="simple" [gridParameter]="gridParameter" />
+    </div>
+  `,
+})
+export class PortalComplaints extends PortalApplications {
+  override title = 'Complaints & Feedback';
+  override subtitle = 'Your complaints, compliments, inquiries and suggestions, and where each stands';
+  protected override feedback = true;
+  protected override modalTitle = 'Send Complaint or Feedback';
+  protected override serviceLabel = 'Type';
+
+  override actionButtons: ActionButton[] = [
+    {
+      icon: 'add',
+      label: 'New',
+      toolTip: 'Send a complaint, compliment, inquiry or suggestion',
+      class: 'btn-add-primary',
+      click: () => this.openApplyModal(),
+      permissions: ['ROLE_CREATE_APPLICATION'],
+    },
+  ];
+
+  override keyColumns: GridKeyColumn[] = [
+    'index',
+    'assignedNumber as Reference Number',
+    {
+      field: 'workflowDefinition.applicationType',
+      header: 'Type',
+      valueFn: (row) => getDisplayName(row?.workflowDefinition?.applicationType),
+    },
+    'description',
+    { field: 'createdAt', header: 'Sent On', type: 'date' },
+    {
+      field: 'status',
+      header: 'Status',
+      valueFn: (row) => getDisplayName(row?.status),
+      valueClassMapper: (row) => statusClass(row?.status),
+    },
+    'actions',
+  ];
+
+  override gridParameter: GridParameter = {
+    title: 'My Complaints & Feedback',
+    icon: 'process',
+    keyColumns: this.keyColumns,
+    actionButtons: [
+      {
+        icon: 'view',
+        label: 'View',
+        toolTip: 'View it',
+        click: (row: Application) => navigateRelativeTo(this, 'applications', row?.id),
+      },
+    ],
+    gridData: this.rows$,
+    noContentLabel: 'You have sent nothing yet. Use New to send a complaint or feedback.',
+  };
 }
