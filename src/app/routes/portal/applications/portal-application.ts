@@ -56,6 +56,18 @@ import { Application, MY_APPLICATIONS, statusClass } from './portal-application.
                       {{ label(app.workflowDefinition?.applicationType) || '—' }}
                     </div>
                   </div>
+                  @if (app.linkedUnits?.length) {
+                    <div class="px-6 py-4 border-b border-gray-200">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Unit</div>
+                      <div class="text-sm text-gray-900 font-medium">
+                        @for (unit of app.linkedUnits; track unit.id) {
+                          <div>
+                            {{ unit.name }}{{ unit.assignedNumber ? ' (' + unit.assignedNumber + ')' : '' }}
+                          </div>
+                        }
+                      </div>
+                    </div>
+                  }
                   <div class="px-6 py-4 border-b border-gray-200">
                     <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Applied On</div>
                     <div class="text-sm text-gray-900 font-medium">{{ (app.createdAt | date: 'medium') || '—' }}</div>
