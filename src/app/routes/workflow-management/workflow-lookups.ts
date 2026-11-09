@@ -1375,9 +1375,11 @@ export const PROCESS = defineLookup({
   baseFields: [
     refSelect('workflowDefinitionUid', 'Workflow', APPROVED_WORKFLOW_DEFINITIONS, {
       labelKey: 'name',
-      hint: 'Choose the route first, then fill in the rest',
+      hint: 'Choose the route first, then describe the case',
     }),
-    ...codedFields(),
+    // Code and name are the system's: application type + timestamp (the DBA,
+    // 2026-11-08). Only the description is typed.
+    ...codedFields().filter((field) => field.key !== 'name' && field.key !== 'assignedCode'),
   ],
   baseColumns: codedColumns,
   extraGqlFields: `

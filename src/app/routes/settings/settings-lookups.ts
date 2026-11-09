@@ -13,6 +13,8 @@ import { BaseComponent } from '@shared/components/base-componet/base-component';
 import { responseGqlFields } from '@shared/fetch/graphql.constants';
 import {
   defineLookup,
+  descriptionField,
+  nameField,
   entityLinkPanels,
   EntityLinkConfig,
   lookupChildGqlFields,
@@ -1177,6 +1179,36 @@ export const DISCOUNT = defineLookup({
   extraContents: (comp, record) => recordLinkPanels(comp, 'Discount', record?.id),
 });
 
+/**
+ * The kinds of bill a GePG bill type can stand for — mirrors the native
+ * PostgreSQL enum `remis_core_schema.bill_types`, and so `BillType` on the
+ * backend. The three lists have to stay in step.
+ */
+export enum BillType {
+  GEPG_NORMAL_BILL = 'GEPG_NORMAL_BILL',
+  GEPG_COMBINED_BILL = 'GEPG_COMBINED_BILL',
+  NORMAL = 'NORMAL',
+  PROFORMA = 'PROFORMA',
+  CONTROL_NUMBER = 'CONTROL_NUMBER',
+  RECURRING = 'RECURRING',
+  PREPAID = 'PREPAID',
+  POSTPAID = 'POSTPAID',
+  CREDIT = 'CREDIT',
+  DEBIT = 'DEBIT',
+  CONSOLIDATED = 'CONSOLIDATED',
+  INSTALLMENT = 'INSTALLMENT',
+}
+
+export const BILL_TYPE_OPTIONS: Option[] = Object.values(BillType).map((value) => ({
+  value,
+  label: getDisplayName(value) as string,
+}));
+
+/**
+ * GePG's one-character code for a bill type, and which kind of bill it stands
+ * for. Each kind belongs to one row, so whatever code GePG uses, we know what
+ * the bill is.
+ */
 export const GEPG_BILL_TYPE = defineLookup({
   slug: 'gepg-bill-types',
   entity: 'GepgBillType',
@@ -1186,6 +1218,37 @@ export const GEPG_BILL_TYPE = defineLookup({
   pluralLabel: 'GePG Bill Types',
   subtitle: 'The bill types GePG recognises',
   icon: 'bill_alt',
+  extraGqlFields: `
+  billTypes
+`,
+  baseFields: [
+    { key: 'id', type: FieldType.input, visible: false },
+    nameField(),
+    {
+      key: 'assignedNumber',
+      label: 'GePG Code',
+      hint: 'One character, as GePG gives it',
+      type: FieldType.input,
+      validations: [
+        VALIDATOR_REQUIRED,
+        { name: 'maxlength', message: 'One character only', validator: Validators.maxLength(1) },
+      ],
+      class: 'col-span-full',
+    },
+    descriptionField(),
+  ],
+  extraFields: [
+    {
+      key: 'billTypes',
+      label: 'Bill Type',
+      hint: 'Each bill type can belong to one GePG code only',
+      type: FieldType.select,
+      options: BILL_TYPE_OPTIONS,
+      validations: [VALIDATOR_REQUIRED],
+      class: 'col-span-full',
+    },
+  ],
+  extraColumns: [{ field: 'billTypes', header: 'Bill Type' }],
 });
 
 /**
@@ -3640,13 +3703,11 @@ export const FEE = defineLookup({
   extraGqlFields: `
   amount
   renewable
+  paymentGracePeriodSeconds
   minimumPayment {
     id
     uid: id
     name
-  }
-  paymentGracePeriod {
-    ${lookupRefGqlFields}
   }
 `,
   extraFields: [
@@ -3664,15 +3725,14 @@ export const FEE = defineLookup({
       class: 'col-span-full',
     },
     {
-      key: 'paymentGracePeriodUid',
-      label: 'Payment Grace Period',
-      type: FieldType.select,
-      optionsVariables: {
-        labelKey: 'name',
-        valueKey: 'id',
-        fetchParameter: { query: PAYMENT_GRACE_PERIOD.gql.all },
-      },
-      validations: [VALIDATOR_REQUIRED],
+      key: 'paymentGracePeriodSeconds',
+      label: 'Payment Grace Period (seconds)',
+      hint: 'How long a bill for this fee may stay unpaid, e.g. 2592000 for 30 days',
+      type: FieldType.number,
+      validations: [
+        VALIDATOR_REQUIRED,
+        { name: 'min', message: 'Must be more than 0 seconds', validator: Validators.min(1) },
+      ],
       class: 'col-span-full',
     },
     {
@@ -3687,11 +3747,11 @@ export const FEE = defineLookup({
   extraColumns: [
     'amount',
     { field: 'minimumPayment', valueFn: (row) => row?.minimumPayment?.name },
+    { field: 'paymentGracePeriodSeconds', header: 'Grace Period (s)' },
     { field: 'renewable', header: 'Renewable', valueFn: (row) => (row?.renewable ? 'Yes' : 'No') },
   ],
   toModel: (data) => ({
     minimumPaymentUid: data?.minimumPayment?.id,
-    paymentGracePeriodUid: data?.paymentGracePeriod?.id,
   }),
   // The join read from this side — which units this applies to.
   extraContents: (comp, record) => recordLinkPanels(comp, 'Fee', record?.id),

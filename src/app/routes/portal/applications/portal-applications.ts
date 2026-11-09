@@ -32,8 +32,8 @@ const APPLICATION_SERVICES = gql`
 `;
 
 const SUBMIT_APPLICATION = gql`
-  mutation submitApplication($workflowDefinitionUid: String) {
-    submitApplication(workflowDefinitionUid: $workflowDefinitionUid) {
+  mutation submitApplication($workflowDefinitionUid: String, $description: String) {
+    submitApplication(workflowDefinitionUid: $workflowDefinitionUid, description: $description) {
       ${responseGqlFields(`
         id
         assignedNumber
@@ -47,8 +47,8 @@ const application$ = new Subject<Application | undefined>();
 
 /**
  * The external user's applications, in the same table as the staff lists. Apply
- * opens a modal where they pick a service; the backend opens the case and gives
- * it an application number, e.g. RNT-2026-000123.
+ * opens a modal where they pick a service and describe what they want; the
+ * backend opens the case and gives it its number (application type + timestamp).
  */
 @Component({
   selector: 'app-portal-applications',
@@ -141,12 +141,24 @@ export class PortalApplications extends BaseComponent implements OnInit {
           validations: [VALIDATOR_REQUIRED],
           class: 'col-span-full',
         },
+        {
+          key: 'description',
+          label: 'Description',
+          hint: 'Describe what you are asking for, e.g. your complaint, inquiry or the unit you want',
+          type: FieldType.textarea,
+          rows: 4,
+          validations: [VALIDATOR_REQUIRED],
+          class: 'col-span-full',
+        },
       ],
-      onSubmit: async (value: { workflowDefinitionUid?: string }) => {
+      onSubmit: async (value: { workflowDefinitionUid?: string; description?: string }) => {
         await this.fs.fetch({
           notify: true,
           mutation: SUBMIT_APPLICATION,
-          variables: { workflowDefinitionUid: value?.workflowDefinitionUid },
+          variables: {
+            workflowDefinitionUid: value?.workflowDefinitionUid,
+            description: value?.description,
+          },
           successFn: (res: any) => application$.next(res?.data),
         });
       },
