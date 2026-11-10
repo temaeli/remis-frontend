@@ -39,7 +39,8 @@ import { ProfileDeclaration } from './tabs/profile-declaration';
     ProfileDeclaration,
   ],
   template: `
-    <div class="size-full flex-1 flex flex-col gap-4">
+    <!-- Scrolls as a whole: a tab taller than the screen (Contact Information) must not be cut off. -->
+    <div class="size-full flex-1 flex flex-col gap-4 overflow-y-auto pb-4">
       <page-header [title]="title" [subtitle]="subtitle" />
 
       @if (loading()) {
@@ -50,7 +51,7 @@ import { ProfileDeclaration } from './tabs/profile-declaration';
         </p>
       } @else {
         <!-- Header card -->
-        <div class="rounded-2xl overflow-hidden shadow-sm bg-white">
+        <div class="shrink-0 rounded-2xl overflow-hidden shadow-sm bg-white">
           <div class="h-16 bg-gradient-to-br from-primary-900 via-primary-700 to-primary-400"></div>
           <div class="px-6 pb-5 flex flex-wrap items-end gap-4">
             <div
@@ -82,7 +83,7 @@ import { ProfileDeclaration } from './tabs/profile-declaration';
         @if (completeness(); as c) {
           @if (!c.complete) {
             <div
-              class="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900"
+              class="shrink-0 flex gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900"
               role="status"
             >
               <mat-icon class="shrink-0">info_outline</mat-icon>
@@ -99,8 +100,8 @@ import { ProfileDeclaration } from './tabs/profile-declaration';
           }
         }
 
-        <!-- Tabs: each saves on its own -->
-        <div class="flex-1 bg-white rounded-2xl shadow-sm overflow-hidden">
+        <!-- Tabs: each saves on its own. As tall as its content (shrink-0), so the page scrolls rather than clipping it. -->
+        <div class="shrink-0 bg-white rounded-2xl shadow-sm overflow-hidden">
           <mat-tab-group animationDuration="0ms" mat-stretch-tabs="false" mat-align-tabs="start">
             <mat-tab label="Personal Details">
               <div class="p-5">
