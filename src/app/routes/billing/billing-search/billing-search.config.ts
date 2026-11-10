@@ -55,7 +55,11 @@ export interface SearchTable {
   keyColumns: GridKeyColumn[];
 }
 
-/** The option lists the link selects choose from: the raise form's, plus bill headers. */
+/**
+ * The option lists the link selects choose from: the raise form's, plus bill
+ * headers, bills and payment headers. A payment header has no name, so it is
+ * shown by its control number, with the group bill id beside it.
+ */
 export const OPTION_QUERIES: Record<string, DocumentNode> = {
   ...BILL_OPTION_QUERIES,
   billHeaders: gql`
@@ -67,7 +71,28 @@ export const OPTION_QUERIES: Record<string, DocumentNode> = {
       }
     }
   `,
+  billDetails: gql`
+    query allBillDetails {
+      allBillDetails {
+        id
+        name
+        assignedNumber
+      }
+    }
+  `,
+  paymentHeaders: gql`
+    query allPaymentHeaders {
+      allPaymentHeaders {
+        id
+        name: customerControlNumber
+        assignedNumber: grpBillId
+      }
+    }
+  `,
 };
+
+/** A record id as the backend stores it: a uuid. */
+export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type OptionKey = keyof typeof OPTION_QUERIES;
 
@@ -306,7 +331,7 @@ const BILL_ITEMS: SearchTable = {
   ),
   columns: [
     ...auditColumns('Bill item'),
-    { value: 'BILL_DETAIL', label: 'Bill (record id)', kind: 'uuid' },
+    { value: 'BILL_DETAIL', label: 'Bill', kind: 'uuid', options: 'billDetails' },
     { value: 'REF_BILL_ID', label: 'Reference bill id', kind: 'text' },
     { value: 'SUB_SP_CODE', label: 'Sub SP code', kind: 'uuid', options: 'subSpCodes' },
     { value: 'GFS_CODE', label: 'GFS code', kind: 'uuid', options: 'gfsCodes' },
@@ -451,7 +476,12 @@ const PAYMENT_TRANSACTIONS: SearchTable = {
   ),
   columns: [
     ...auditColumns('Payment transaction'),
-    { value: 'PAYMENT_HEADER', label: 'Payment header (record id)', kind: 'uuid' },
+    {
+      value: 'PAYMENT_HEADER',
+      label: 'Payment header (control number)',
+      kind: 'uuid',
+      options: 'paymentHeaders',
+    },
     { value: 'BILL_ID', label: 'Bill id', kind: 'text' },
     { value: 'BILL_CONTROL_NUMBER', label: 'Control number', kind: 'number' },
     { value: 'TRANSACTION_ID', label: 'Transaction id', kind: 'text' },
@@ -560,7 +590,7 @@ const BILL_AMOUNTS: SearchTable = {
     ...auditColumns('Bill amount', false),
     { value: 'BILL_AMT', label: 'Amount', kind: 'amountRange' },
     { value: 'BILL_EQV_AMT', label: 'Amount (equivalent)', kind: 'amountRange' },
-    { value: 'BILL_DETAIL', label: 'Bill (record id)', kind: 'uuid' },
+    { value: 'BILL_DETAIL', label: 'Bill', kind: 'uuid', options: 'billDetails' },
   ],
   keyColumns: [
     'index',

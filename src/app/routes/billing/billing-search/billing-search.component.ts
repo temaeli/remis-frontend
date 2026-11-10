@@ -26,6 +26,7 @@ import {
   SearchColumn,
   SearchPage,
   SearchTable,
+  UUID_PATTERN,
 } from './billing-search.config';
 
 /** A picked day as the start or end of a LocalDateTime range, in local time. */
@@ -275,6 +276,14 @@ export class BillingSearchComponent extends BaseComponent {
         const id = (column.options ? v.uuid : v.text)?.trim();
         if (!id) {
           this.problem.set(column.options ? 'Choose one from the list.' : 'Paste the record id.');
+          return null;
+        }
+        // Checked here so a control number or bill id typed into a record id
+        // box gets a plain hint instead of a server error.
+        if (!UUID_PATTERN.test(id)) {
+          this.problem.set(
+            `"${id}" is not a record id. To find by control number or bill id, choose that under Search by.`,
+          );
           return null;
         }
         return { ...base, value: id };
