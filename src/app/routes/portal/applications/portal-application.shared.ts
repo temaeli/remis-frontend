@@ -42,9 +42,71 @@ export const MY_APPLICATIONS = gql`
   }
 `;
 
-const DONE = ['APPROVED', 'COMPLETED', 'CERTIFICATE_ISSUED'];
-const REFUSED = ['REJECTED', 'CANCELLED', 'FAILED', 'EXPIRED'];
-const WAITING_ON_APPLICANT = ['RETURNED', 'NEEDS_CORRECTION', 'WAITING_FOR_PAYMENT'];
+/** One line of a bill. */
+export interface ApplicationBillItem {
+  name?: string;
+  quantity?: number;
+  unitAmount?: number;
+  amount?: number;
+}
+
+/** A bill raised on one of the user's applications, when staff acted at a step that charges something. */
+export interface ApplicationBill {
+  uid: string;
+  billNumber?: string;
+  /** Null until GePG issues one. */
+  controlNumber?: string | null;
+  stepName?: string;
+  description?: string;
+  amount?: number;
+  currency?: string;
+  raisedAt?: string;
+  expiresAt?: string;
+  status?: string;
+  items?: ApplicationBillItem[];
+}
+
+/** The bills on one of the signed-in person's applications; another person's gives none. */
+export const MY_APPLICATION_BILLS = gql`
+  query myApplicationBills($processUid: String) {
+    myApplicationBills(processUid: $processUid) {
+      uid
+      billNumber
+      controlNumber
+      stepName
+      description
+      amount
+      currency
+      raisedAt
+      expiresAt
+      status
+      items {
+        name
+        quantity
+        unitAmount
+        amount
+      }
+    }
+  }
+`;
+
+const DONE = [
+  'APPROVED',
+  'COMPLETED',
+  'CERTIFICATE_ISSUED',
+  'FULL_PAID',
+  'EXACTLY_PAID',
+  'FULL_SETTLED',
+  'OVERPAID',
+];
+const REFUSED = ['REJECTED', 'CANCELLED', 'FAILED', 'EXPIRED', 'CONTROL_NUMBER_REJECTED'];
+const WAITING_ON_APPLICANT = [
+  'RETURNED',
+  'NEEDS_CORRECTION',
+  'WAITING_FOR_PAYMENT',
+  'PARTIALLY_PAID',
+  'PARTIALLY_SETTLED',
+];
 
 /** Green when done, red when refused, amber while waiting on the applicant, blue otherwise. */
 export const statusClass = (status?: string): string =>
