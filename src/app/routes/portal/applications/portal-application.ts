@@ -6,24 +6,25 @@ import { BaseComponent } from '@shared/components/base-componet/base-component';
 import { ActionButton } from '@shared/components/action-buttons/action-buttons.inteface';
 import { getDisplayName } from '@shared/components/view-component/view.helpers';
 import { Application, MY_APPLICATIONS, statusClass } from './portal-application.shared';
+import { PortalApplicationBills } from './portal-application-bills';
 
 /**
  * One of the external user's applications, on its own page. Tabs: the
  * application's details, its bills and its payments. More tabs will follow as
  * the external processes are built.
  *
- * Billing and Payment are empty for now: bills and payments are not yet linked
- * to an application in the database (they point at a person, not a case).
+ * Billing lists the bills raised on the case ({@link PortalApplicationBills}).
+ * Payment is still empty.
  *
  * The application is picked out of myApplications, so a user can only open
  * their own.
  */
 @Component({
   selector: 'app-portal-application',
-  imports: [PageHeaderComponent, MatTabsModule, DatePipe],
+  imports: [PageHeaderComponent, MatTabsModule, DatePipe, PortalApplicationBills],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="size-full flex-1 flex flex-col gap-3">
+    <div class="size-full flex-1 flex flex-col gap-3 overflow-y-auto pb-4">
       <page-header [title]="pageTitle()" [subtitle]="subtitle" [actionButtons]="actionButtons" />
 
       @if (loading()) {
@@ -33,7 +34,7 @@ import { Application, MY_APPLICATIONS, statusClass } from './portal-application.
           This application was not found among your applications.
         </p>
       } @else {
-        <div class="rounded-lg bg-white">
+        <div class="shrink-0 rounded-lg bg-white">
           <mat-tab-group animationDuration="0ms" mat-stretch-tabs="false">
             <mat-tab label="Application Details">
               @if (application(); as app) {
@@ -85,7 +86,10 @@ import { Application, MY_APPLICATIONS, statusClass } from './portal-application.
             </mat-tab>
 
             <mat-tab label="Billing">
-              <p class="p-6 text-sm text-gray-600">No bills have been issued for this application yet.</p>
+              <!-- Rendered only when opened, so the bills load then. -->
+              <ng-template matTabContent>
+                <app-portal-application-bills [processUid]="application()!.id" />
+              </ng-template>
             </mat-tab>
 
             <mat-tab label="Payment">
