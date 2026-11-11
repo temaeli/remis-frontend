@@ -7,12 +7,14 @@ import { ActionButton } from '@shared/components/action-buttons/action-buttons.i
 import { getDisplayName } from '@shared/components/view-component/view.helpers';
 import { Application, MY_APPLICATIONS, statusClass } from './portal-application.shared';
 import { PortalApplicationBills } from './portal-application-bills';
+import { PortalApplicationHistory } from './portal-application-history';
 
 /**
  * One of the external user's applications, on its own page. Tabs: the
- * application's details, its bills and its payments. More tabs will follow as
- * the external processes are built.
+ * application's details, its history, its bills and its payments. More tabs
+ * will follow as the external processes are built.
  *
+ * History lists every step it has passed through ({@link PortalApplicationHistory}).
  * Billing lists the bills raised on the case ({@link PortalApplicationBills}).
  * Payment is still empty.
  *
@@ -21,7 +23,7 @@ import { PortalApplicationBills } from './portal-application-bills';
  */
 @Component({
   selector: 'app-portal-application',
-  imports: [PageHeaderComponent, MatTabsModule, DatePipe, PortalApplicationBills],
+  imports: [PageHeaderComponent, MatTabsModule, DatePipe, PortalApplicationBills, PortalApplicationHistory],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="size-full flex-1 flex flex-col gap-3 overflow-y-auto pb-4">
@@ -83,6 +85,13 @@ import { PortalApplicationBills } from './portal-application-bills';
                   </div>
                 </div>
               }
+            </mat-tab>
+
+            <mat-tab label="History">
+              <!-- Rendered only when opened, so the history loads then. -->
+              <ng-template matTabContent>
+                <app-portal-application-history [processUid]="application()!.id" />
+              </ng-template>
             </mat-tab>
 
             <mat-tab label="Billing">
