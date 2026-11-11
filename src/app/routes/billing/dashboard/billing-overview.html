@@ -1,0 +1,348 @@
+<!-- ============================================================ headline -->
+<!--
+  Four figures of one kind, so each label is tied to its own value and they
+  all wear the same label style. Only the figures carry the hierarchy.
+-->
+<section
+  class="flex flex-wrap items-center gap-x-8 gap-y-5 rounded-xl border border-gray-200 bg-gradient-to-r from-[var(--color-primary-very-faded,#eef4fa)] to-white p-4 sm:p-6"
+  aria-label="Billing at a glance"
+>
+  <span
+    class="hidden size-12 flex-none place-items-center rounded-xl bg-white text-primary sm:grid"
+    aria-hidden="true"
+    ><mat-icon>account_balance_wallet</mat-icon></span
+  >
+
+  <dl class="m-0 flex flex-1 flex-wrap items-end gap-x-10 gap-y-4" aria-live="polite">
+    <div>
+      <dt class="text-[0.8125rem] font-semibold leading-snug text-gray-600">Billed (TZS)</dt>
+      <dd class="m-0 mt-1 text-2xl font-bold leading-none tabular-nums sm:text-[1.75rem]">
+        {{ loading() ? '–' : money(totals().billedTzs) }}
+      </dd>
+    </div>
+    <div>
+      <dt class="text-[0.8125rem] font-semibold leading-snug text-gray-600">Collected (TZS)</dt>
+      <dd
+        class="m-0 mt-1 text-2xl font-bold leading-none tabular-nums text-emerald-700 sm:text-[1.75rem]"
+      >
+        {{ loading() ? '–' : money(totals().collectedTzs) }}
+      </dd>
+    </div>
+    <div>
+      <dt class="text-[0.8125rem] font-semibold leading-snug text-gray-600">Outstanding (TZS)</dt>
+      <dd
+        class="m-0 mt-1 text-2xl font-bold leading-none tabular-nums text-amber-700 sm:text-[1.75rem]"
+      >
+        {{ loading() ? '–' : money(totals().outstandingTzs) }}
+      </dd>
+    </div>
+    <div>
+      <dt class="text-[0.8125rem] font-semibold leading-snug text-gray-600">Collected</dt>
+      <dd class="m-0 mt-1 text-2xl font-bold leading-none tabular-nums sm:text-[1.75rem]">
+        {{ loading() ? '–' : collectionRate() + '%' }}
+      </dd>
+    </div>
+  </dl>
+
+  <a class="flex-none" mat-flat-button color="primary" [routerLink]="billsLink()">
+    <mat-icon aria-hidden="true">list</mat-icon>
+    View all bills
+  </a>
+</section>
+
+@if (failed()) {
+  <p class="m-0 flex items-center gap-2.5 rounded-xl bg-red-50 px-4 py-3 text-red-800" role="alert">
+    <mat-icon aria-hidden="true">error_outline</mat-icon>
+    Billing could not be loaded right now. Refresh the page to try again.
+  </p>
+}
+
+@if (partial() && !loading()) {
+  <p
+    class="m-0 flex items-center gap-2.5 rounded-xl bg-blue-50 px-4 py-3 text-blue-800"
+    role="status"
+  >
+    <mat-icon class="flex-none" aria-hidden="true">info_outline</mat-icon>
+    <span>
+      More bills exist than fit one read. These figures cover {{ totals().bills }} of them — use
+      the <a class="font-semibold underline" [routerLink]="reportLink()">Bill Items Report</a> to
+      narrow by date or status.
+    </span>
+  </p>
+}
+
+@if (otherCurrencies().length && !loading()) {
+  <p
+    class="m-0 flex items-center gap-2.5 rounded-xl bg-blue-50 px-4 py-3 text-blue-800"
+    role="status"
+  >
+    <mat-icon class="flex-none" aria-hidden="true">currency_exchange</mat-icon>
+    Converted to TZS at each bill's own rate. Bills were also raised in
+    {{ otherCurrencies().join(', ') }}.
+  </p>
+}
+
+<!-- ============================================================ problems -->
+<!--
+  The reason the page exists: every bill that needs a decision, named and
+  priced, with the bills themselves one click away. A bill can carry more
+  than one problem, so these counts do not sum to the total.
+-->
+<section class="rounded-xl border border-gray-200 bg-white p-4 sm:p-5" aria-labelledby="billing-issues">
+  <div class="mb-4">
+    <h2 id="billing-issues" class="m-0 text-[0.95rem] font-semibold">Needs attention</h2>
+    <p class="m-0 mt-1 text-[0.82rem] text-gray-600">
+      @if (loading()) {
+        Checking every bill…
+      } @else if (flaggedCount()) {
+        {{ flaggedCount() }} of {{ totals().bills }} bills need a decision. Open a card to see
+        which.
+      } @else {
+        Nothing is stuck, late or short. Every bill is on track.
+      }
+    </p>
+  </div>
+
+  <ul
+    class="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]"
+    aria-live="polite"
+  >
+    @for (issue of issues(); track issue.key) {
+      <li>
+        <!--
+          A disclosure, not a toggle button: it opens the bills behind it in
+          the one panel below. The visible words are the accessible name, so
+          "click Expired unpaid" works for voice control. A card with nothing
+          in it is disabled but still read, so a zero is heard as "checked and
+          clear" rather than going missing.
+        -->
+        <button
+          type="button"
+          class="flex w-full items-start gap-3.5 rounded-xl border border-l-4 p-4 text-start transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          [class]="
+            !issue.count
+              ? 'cursor-default border-y-gray-200 border-r-gray-200 border-l-gray-300 bg-gray-50'
+              : openIssue() === issue.key
+                ? 'cursor-pointer ' + tones[issue.tone].open
+                : 'cursor-pointer border-y-gray-200 border-r-gray-200 bg-white hover:shadow-sm ' +
+                  tones[issue.tone].edge
+          "
+          [attr.aria-expanded]="issue.count ? openIssue() === issue.key : null"
+          [attr.aria-controls]="issue.count ? 'billing-issue-panel' : null"
+          [disabled]="!issue.count"
+          (click)="toggleIssue(issue.key)"
+        >
+          <span
+            class="grid size-10 flex-none place-items-center rounded-lg"
+            [class]="issue.count ? tones[issue.tone].icon : 'bg-gray-100 text-gray-500'"
+            aria-hidden="true"
+            ><mat-icon>{{ issue.icon }}</mat-icon></span
+          >
+          <span class="block min-w-0 flex-1">
+            <span
+              class="block text-[1.75rem] font-bold leading-tight tabular-nums"
+              [class.text-gray-500]="!issue.count"
+              >{{ loading() ? '–' : issue.count }}</span
+            >
+            <span class="block text-[0.82rem] font-semibold text-gray-700">{{ issue.label }}</span>
+            @if (issue.count) {
+              <span
+                class="mt-0.5 block text-[0.78rem] font-semibold tabular-nums"
+                [class]="tones[issue.tone].text"
+                >TZS {{ money(issue.amountTzs) }}</span
+              >
+            }
+            <span class="mt-1 block text-xs leading-snug text-gray-500">{{ issue.hint }}</span>
+          </span>
+          @if (issue.count) {
+            <mat-icon class="flex-none text-gray-500" aria-hidden="true">
+              {{ openIssue() === issue.key ? 'expand_less' : 'expand_more' }}
+            </mat-icon>
+          }
+        </button>
+      </li>
+    }
+  </ul>
+
+  @if (openIssueGroup(); as group) {
+    <div id="billing-issue-panel" class="mt-4 border-t border-gray-200 pt-4" aria-live="polite">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="m-0 text-sm font-semibold">
+          {{ group.count }} {{ group.count === 1 ? 'bill' : 'bills' }} — {{ group.label }}
+        </h3>
+        <button type="button" mat-button (click)="toggleIssue(group.key)">
+          <mat-icon aria-hidden="true">close</mat-icon>
+          Close
+        </button>
+      </div>
+      <p class="m-0 mb-3.5 mt-1 text-[0.8rem] text-gray-600">{{ group.hint }}</p>
+      <div class="overflow-x-auto">
+        <data-grid theme="simple" [gridParameter]="issueGrid()" />
+      </div>
+    </div>
+  }
+</section>
+
+<!-- ============================================================ stages -->
+<section aria-labelledby="billing-stages">
+  <h2 id="billing-stages" class="sr-only">Bills by stage</h2>
+  <ul
+    class="m-0 grid list-none grid-cols-1 gap-3 p-0 min-[420px]:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))]"
+    aria-live="polite"
+  >
+    @for (stage of stages(); track stage.key) {
+      <li
+        class="flex gap-3.5 rounded-xl border border-l-4 border-gray-200 bg-white p-4"
+        [style.border-left-color]="stage.color"
+      >
+        <span
+          class="grid size-10 flex-none place-items-center rounded-lg bg-gray-50"
+          [style.color]="stage.color"
+          aria-hidden="true"
+          ><mat-icon>{{ stage.icon }}</mat-icon></span
+        >
+        <div class="min-w-0">
+          <span class="block text-[0.8rem] font-semibold text-gray-700">{{ stage.label }}</span>
+          <span class="block text-[1.75rem] font-bold leading-tight tabular-nums">{{
+            loading() ? '–' : stage.count
+          }}</span>
+          <span class="block text-xs text-gray-500">{{ stage.hint }}</span>
+        </div>
+      </li>
+    }
+  </ul>
+</section>
+
+<!-- ============================================================ share bar -->
+@if (totals().bills > 0) {
+  <section class="rounded-xl border border-gray-200 bg-white p-4 sm:p-5" aria-labelledby="billing-share">
+    <h2 id="billing-share" class="m-0 mb-4 text-[0.95rem] font-semibold">Where they stand</h2>
+    <div class="flex h-3 overflow-hidden rounded-full bg-gray-100" aria-hidden="true">
+      @for (stage of stages(); track stage.key) {
+        @if (stage.count) {
+          <span
+            class="block h-full border-l-2 border-white first:border-l-0"
+            [style.width.%]="stage.percent"
+            [style.background]="stage.color"
+            [title]="stage.label + ': ' + stage.count"
+          ></span>
+        }
+      }
+    </div>
+    <ul class="m-0 mt-3.5 flex list-none flex-wrap gap-x-5 gap-y-2 p-0 text-[0.82rem]">
+      @for (stage of stages(); track stage.key) {
+        <li class="inline-flex items-center gap-1.5">
+          <span
+            class="size-2.5 rounded-[3px]"
+            [style.background]="stage.color"
+            aria-hidden="true"
+          ></span>
+          {{ stage.label }}
+          <span class="font-semibold tabular-nums text-gray-600">{{ stage.count }}</span>
+        </li>
+      }
+    </ul>
+  </section>
+}
+
+<!-- ============================================================ aging -->
+<section class="rounded-xl border border-gray-200 bg-white p-4 sm:p-5" aria-labelledby="billing-aging">
+  <h2 id="billing-aging" class="m-0 mb-4 text-[0.95rem] font-semibold">
+    How long the money has been waiting
+  </h2>
+  <div class="overflow-x-auto">
+    <table class="w-full border-collapse text-[0.85rem]">
+      <caption class="sr-only">
+        Outstanding amounts by how long ago the bill was generated
+      </caption>
+      <thead>
+        <tr class="border-b border-gray-200 text-xs font-semibold text-gray-600">
+          <th scope="col" class="px-3 py-2.5 text-start">Age</th>
+          <th scope="col" class="px-3 py-2.5 text-end">Bills</th>
+          <th scope="col" class="px-3 py-2.5 text-end">Outstanding (TZS)</th>
+          <th scope="col" class="px-3 py-2.5"><span class="sr-only">Relative size</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (bucket of agingBars(); track bucket.key) {
+          <tr class="border-b border-gray-200 last:border-b-0">
+            <th scope="row" class="whitespace-nowrap px-3 py-2.5 text-start font-semibold">
+              {{ bucket.label }}
+            </th>
+            <td class="whitespace-nowrap px-3 py-2.5 text-end tabular-nums">
+              {{ loading() ? '–' : bucket.count }}
+            </td>
+            <td class="whitespace-nowrap px-3 py-2.5 text-end font-semibold tabular-nums">
+              {{ loading() ? '–' : money(bucket.amountTzs) }}
+            </td>
+            <td class="w-2/5 min-w-20 px-3 py-2.5">
+              <span class="block h-2 overflow-hidden rounded-full bg-gray-100" aria-hidden="true">
+                <span
+                  class="block h-full rounded-full bg-amber-700"
+                  [style.width.%]="bucket.percent"
+                ></span>
+              </span>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="m-0 mt-3.5 text-xs text-gray-500">
+    Open bills only. A cancelled or expired bill owes nothing that can still be collected.
+  </p>
+</section>
+
+<!-- ============================================================ who owes -->
+<section class="rounded-xl border border-gray-200 bg-white p-4 sm:p-5" aria-labelledby="billing-outstanding">
+  <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+    <h2 id="billing-outstanding" class="m-0 text-[0.95rem] font-semibold">
+      Largest amounts outstanding
+    </h2>
+    @if (totals().openBills > topOutstanding().length) {
+      <a
+        class="text-[0.85rem] font-semibold text-primary underline underline-offset-[3px]"
+        [routerLink]="billsLink()"
+        >See all {{ totals().openBills }} open</a
+      >
+    }
+  </div>
+
+  @if (topOutstanding().length) {
+    <div class="overflow-x-auto">
+      <data-grid theme="simple" [gridParameter]="outstandingGrid()" />
+    </div>
+  } @else if (!loading()) {
+    <no-content
+      icon="task_alt"
+      [slim]="true"
+      outerClass="min-h-0"
+      label="Nothing outstanding. Every collectable bill has been paid in full."
+    />
+  }
+</section>
+
+<!-- ============================================================ latest in -->
+<section class="rounded-xl border border-gray-200 bg-white p-4 sm:p-5" aria-labelledby="billing-latest">
+  <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+    <h2 id="billing-latest" class="m-0 text-[0.95rem] font-semibold">Latest money in</h2>
+    <a
+      class="text-[0.85rem] font-semibold text-primary underline underline-offset-[3px]"
+      [routerLink]="paymentsLink()"
+      >All payments</a
+    >
+  </div>
+
+  @if (latestPaid().length) {
+    <div class="overflow-x-auto">
+      <data-grid theme="simple" [gridParameter]="paidGrid()" />
+    </div>
+  } @else if (!loading()) {
+    <no-content
+      icon="inbox"
+      [slim]="true"
+      outerClass="min-h-0"
+      label="No payments have been received yet."
+    />
+  }
+</section>

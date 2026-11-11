@@ -1,3 +1,4 @@
+import { inject } from '@angular/core';
 import { TypedRoutes } from '@core';
 import { lookupRoutes } from '@shared/lookup';
 import { matchRoute } from '@shared/components/view-component/view.helpers';
@@ -10,12 +11,40 @@ import { PAYMENT_VIEW_PERMISSIONS } from './payment.form';
 import { BILL_ITEMS_REPORT_PERMISSIONS } from './bill-items-report.graphql';
 import { BILLING_SEARCH_PERMISSIONS } from './billing-search/billing-search.config';
 import { permissionGuard } from '../auth/permission.guard';
+import { AuthService } from '../auth/auth.service';
 
 export const BILLING_ROUTES: TypedRoutes = [
+  /**
+   * The module opens on its dashboard. The dashboard reads the bill items
+   * report, so someone without that permission would be turned away by the
+   * guard; they land on the bills instead.
+   */
   {
     path: '',
-    redirectTo: 'bills',
+    redirectTo: () => {
+      const permissions = inject(AuthService).user$.value?.permissions ?? [];
+      return BILL_ITEMS_REPORT_PERMISSIONS.some((p) => permissions.includes(p))
+        ? 'dashboard'
+        : 'bills';
+    },
     pathMatch: 'full',
+  },
+
+  /**
+   * Billing at a glance: what was billed and collected, what needs a decision,
+   * where every bill stands and how long the money has waited — all folded
+   * from the bill items report, so it needs that report's permission.
+   */
+  {
+    path: 'dashboard',
+    canActivate: [permissionGuard],
+    data: {
+      isMenu: true,
+      name: 'Dashboard',
+      icon: 'dashboard',
+      permissions: BILL_ITEMS_REPORT_PERMISSIONS,
+    },
+    loadComponent: () => import('./dashboard/dashboard').then((m) => m.BillingDashboard),
   },
 
   // The bills themselves.
