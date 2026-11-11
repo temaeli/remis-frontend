@@ -6,8 +6,21 @@ import { AGREEMENT_CONFIGURATION_LOOKUPS, AGREEMENT_LOOKUPS } from './agreement-
 export const AGREEMENT_MANAGEMENT_ROUTES: TypedRoutes = [
   {
     path: '',
-    redirectTo: 'agreements',
+    redirectTo: 'dashboard',
     pathMatch: 'full',
+  },
+  {
+    path: 'dashboard',
+    data: {
+      isMenu: true,
+      name: 'Dashboard',
+      icon: 'dashboard',
+      dashboard: 'agreements',
+      dashboardTitle: 'Agreement Management',
+      dashboardSubtitle: 'Agreements in force and recorded over time',
+    },
+    loadComponent: () =>
+      import('@shared/components/module-dashboard/module-dashboard-page').then((m) => m.ModuleDashboardPage),
   },
 
   // The register itself.

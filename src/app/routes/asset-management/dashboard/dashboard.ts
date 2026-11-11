@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 
 import { BaseComponent } from '@shared/components/base-componet/base-component';
 import { PageHeaderComponent } from '@shared/components/page-header/page-header.component';
+import { ModuleDashboardView } from '@shared/components/module-dashboard/module-dashboard';
+import { MODULE_DASHBOARD_QUERIES } from '@shared/components/module-dashboard/module-dashboard.queries';
 
 import { Lookup } from '@shared/lookup';
 import {
@@ -33,10 +35,10 @@ const humanise = (value: string) =>
 
 @Component({
   selector: 'app-asset-management-dashboard',
-  imports: [CommonModule, PageHeaderComponent],
+  imports: [CommonModule, PageHeaderComponent, ModuleDashboardView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="size-full flex-1 flex flex-col gap-4">
+    <div class="size-full flex-1 flex flex-col gap-4 overflow-y-auto pb-4">
       <page-header [title]="title" [subtitle]="subtitle" />
 
       <!-- Hero figure — the one number the view leads with. -->
@@ -100,12 +102,20 @@ const humanise = (value: string) =>
           <p class="text-sm text-gray-500">No assets registered yet.</p>
         }
       </section>
+
+      <!-- This month, the six-month trends and the breakdowns, from the backend's counters. -->
+      <section aria-labelledby="asset-activity-heading" class="w-full">
+        <h2 id="asset-activity-heading" class="mb-2 text-base font-semibold text-black">Activity</h2>
+        <app-module-dashboard [query]="activityQuery" />
+      </section>
     </div>
   `,
 })
 export class Dashboard extends BaseComponent implements OnInit {
   override title = 'Asset Management';
   override subtitle = 'Registry totals and the current spread of asset statuses';
+
+  readonly activityQuery = MODULE_DASHBOARD_QUERIES.assets;
 
   private readonly assets = signal<Lookup[]>([]);
   private readonly counts = signal<Record<string, number>>({});

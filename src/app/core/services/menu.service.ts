@@ -55,6 +55,13 @@ export interface AppRouteData extends Menu {
    * The screen is billing's when a route gives none; Projects gives its own.
    */
   searchPage?: unknown;
+  /**
+   * The module whose dashboard a ModuleDashboardPage route shows (a key of
+   * MODULE_DASHBOARD_QUERIES), with the page's heading and subheading.
+   */
+  dashboard?: string;
+  dashboardTitle?: string;
+  dashboardSubtitle?: string;
 }
 
 export interface TypedRoute<TData = AppRouteData> extends Omit<Route, 'data' | 'children'> {
