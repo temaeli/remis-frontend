@@ -299,6 +299,14 @@ export class DeskApplicationPage extends BaseComponent implements OnInit {
     return action === 'SUBMIT' && this.desk()?.stepCharges?.length ? 'Generate bill' : actionLabel(action);
   }
 
+  /** The confirm dialog's icon for an action. */
+  private confirmIcon(action: string, label: string): string {
+    if (label === 'Generate bill') return 'receipt_long';
+    if (action === 'BACK') return 'undo';
+    if (action === 'REJECT' || action === 'CANCEL') return 'close';
+    return 'check';
+  }
+
   /** A rate held as a fraction (0.18), shown as a percentage. */
   percent(rate?: number | null): string {
     return rate === null || rate === undefined ? '—' : `${+(rate * 100).toFixed(2)}%`;
@@ -343,7 +351,10 @@ export class DeskApplicationPage extends BaseComponent implements OnInit {
           title: label,
           message,
           confirmText: label.toUpperCase(),
-          confirmButtonColor: isNegativeAction(action) ? 'red' : undefined,
+          // Both always set: with no icon the dialog falls back to an image that
+          // does not exist, and with no colour its confirm button has no background.
+          icon: this.confirmIcon(action, label),
+          confirmButtonColor: isNegativeAction(action) ? 'red' : 'primary',
         })
         .afterClosed(),
     );
