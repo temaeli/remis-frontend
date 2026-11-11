@@ -130,7 +130,16 @@ const DONE_ACTIONS: Record<string, string> = {
   JUMP: 'Moved',
 };
 
-export const actionDone = (action?: string): string => (action ? (DONE_ACTIONS[action] ?? action) : '');
+/**
+ * After the first step, SUBMIT is staff generating the step's bill, so it reads
+ * that way; at step 1 it is the applicant submitting.
+ */
+export const actionDone = (action?: string, sequence?: number): string =>
+  action === 'SUBMIT' && sequence !== undefined && sequence > 1
+    ? 'Bill generated'
+    : action
+      ? (DONE_ACTIONS[action] ?? action)
+      : '';
 
 const DONE = [
   'APPROVED',

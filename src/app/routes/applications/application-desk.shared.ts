@@ -9,7 +9,7 @@ export interface DeskApplication {
     description?: string;
     appliedAt?: string;
     workflowDefinition?: { id: string; name?: string; applicationType?: string };
-    linkedUnits?: { id: string; name?: string; assignedNumber?: string }[];
+    linkedUnits?: DeskUnit[];
   };
   applicantName?: string;
   /** Null once the application has finished its route. */
@@ -20,6 +20,37 @@ export interface DeskApplication {
   mine: boolean;
   /** What you can do at the current step. */
   actions: string[];
+  /** What the current step bills; empty when it bills nothing. */
+  stepCharges: DeskStepCharge[];
+  /** True once the current step has billed this application. */
+  stepBilled: boolean;
+}
+
+/** The house (unit) an application is about. */
+export interface DeskUnit {
+  id: string;
+  name?: string;
+  assignedNumber?: string;
+  description?: string;
+  area?: number;
+  netArea?: number;
+  grossArea?: number;
+  floor?: { name?: string; asset?: { name?: string } };
+}
+
+/** One charge a billing step is set up to raise, before the bill is generated. */
+export interface DeskStepCharge {
+  templateName?: string;
+  feeName?: string;
+  unitAmount?: number;
+  quantity?: number;
+  baseAmount?: number;
+  vatRate?: number;
+  discountRate?: number;
+  withholdingRate?: number;
+  finalAmount?: number;
+  currency?: string;
+  validDays?: number;
 }
 
 /** One action in an application's history. */
@@ -39,7 +70,16 @@ const DESK_FIELDS = `
     description
     appliedAt
     workflowDefinition { id name applicationType }
-    linkedUnits { id name assignedNumber }
+    linkedUnits {
+      id
+      name
+      assignedNumber
+      description
+      area
+      netArea
+      grossArea
+      floor { name asset { name } }
+    }
   }
   applicantName
   currentStep { id name sequence }
@@ -47,6 +87,20 @@ const DESK_FIELDS = `
   lastAction { actionType status actedAt }
   mine
   actions
+  stepCharges {
+    templateName
+    feeName
+    unitAmount
+    quantity
+    baseAmount
+    vatRate
+    discountRate
+    withholdingRate
+    finalAmount
+    currency
+    validDays
+  }
+  stepBilled
 `;
 
 export const DESK_APPLICATIONS = gql`
