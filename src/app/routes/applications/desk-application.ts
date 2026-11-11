@@ -1,16 +1,17 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { MatTabsModule } from '@angular/material/tabs';
 import { firstValueFrom } from 'rxjs';
 import { PageHeaderComponent } from '@shared/components/page-header/page-header.component';
 import { BaseComponent } from '@shared/components/base-componet/base-component';
 import { ActionButton } from '@shared/components/action-buttons/action-buttons.inteface';
 import { getDisplayName } from '@shared/components/view-component/view.helpers';
-import { statusClass } from '@routes/portal/applications/portal-application.shared';
+import { ApplicationBill, actionDone, statusClass } from '@routes/portal/applications/portal-application.shared';
 import { PortalApplicationBills } from '@routes/portal/applications/portal-application-bills';
 import {
   ACT_ON_APPLICATION,
   DESK_APPLICATION,
+  DESK_APPLICATION_BILLS,
   DESK_APPLICATION_HISTORY,
   DeskApplication,
   DeskHistoryEntry,
@@ -28,7 +29,7 @@ import {
  */
 @Component({
   selector: 'app-desk-application',
-  imports: [PageHeaderComponent, MatTabsModule, DatePipe, PortalApplicationBills],
+  imports: [PageHeaderComponent, MatTabsModule, DatePipe, DecimalPipe, PortalApplicationBills],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="size-full flex-1 flex flex-col gap-3 overflow-y-auto pb-4">
@@ -53,7 +54,63 @@ import {
               <p class="text-base font-semibold text-gray-900">
                 Waiting at step {{ d.currentStep?.sequence ? d.currentStep?.sequence + '. ' : '' }}{{ d.currentStep?.name || '—' }}
               </p>
+              @if (d.stepCharges.length) {
+                <div class="mt-4 rounded-md border border-gray-200">
+                  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-4 py-2">
+                    <h3 class="text-sm font-semibold text-gray-900">Bill for this step</h3>
+                    @if (d.stepBilled) {
+                      <span class="text-sm font-medium text-success">
+                        Generated{{ stepBill()?.billNumber ? ': ' + stepBill()?.billNumber : '' }}
+                        · {{ stepBill()?.controlNumber ? 'Control No. ' + stepBill()?.controlNumber : 'waiting for GePG control number' }}
+                      </span>
+                    } @else {
+                      <span class="text-sm font-medium text-amber-700">Not generated yet</span>
+                    }
+                  </div>
+                  <div class="overflow-x-auto px-4 py-2">
+                    <table class="w-full text-sm">
+                      <caption class="sr-only">What this step bills the applicant</caption>
+                      <thead>
+                        <tr class="text-left text-xs font-semibold uppercase tracking-widest text-gray-500">
+                          <th scope="col" class="py-1 pr-3">Item</th>
+                          <th scope="col" class="py-1 pr-3">Bill template</th>
+                          <th scope="col" class="py-1 pr-3 text-right">Qty</th>
+                          <th scope="col" class="py-1 pr-3 text-right">Unit amount</th>
+                          <th scope="col" class="py-1 pr-3 text-right">Subtotal</th>
+                          <th scope="col" class="py-1 pr-3 text-right">VAT / discount / withholding</th>
+                          <th scope="col" class="py-1 pr-3 text-right">Total</th>
+                          <th scope="col" class="py-1 text-right">Valid for</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (c of d.stepCharges; track $index) {
+                          <tr class="border-t border-gray-100">
+                            <td class="py-2 pr-3 text-gray-900">{{ c.feeName || '—' }}</td>
+                            <td class="py-2 pr-3 text-gray-900">{{ c.templateName || '—' }}</td>
+                            <td class="py-2 pr-3 text-right text-gray-900">{{ c.quantity | number: '1.0-2' }}</td>
+                            <td class="py-2 pr-3 text-right text-gray-900">{{ c.unitAmount | number: '1.2-2' }}</td>
+                            <td class="py-2 pr-3 text-right text-gray-900">{{ c.baseAmount | number: '1.2-2' }}</td>
+                            <td class="py-2 pr-3 text-right text-gray-900 whitespace-nowrap">
+                              {{ percent(c.vatRate) }} / {{ percent(c.discountRate) }} / {{ percent(c.withholdingRate) }}
+                            </td>
+                            <td class="py-2 pr-3 text-right font-semibold text-gray-900 whitespace-nowrap">
+                              {{ c.finalAmount | number: '1.2-2' }} {{ c.currency || '' }}
+                            </td>
+                            <td class="py-2 text-right text-gray-900 whitespace-nowrap">{{ c.validDays | number: '1.0-0' }} days</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              }
+
               @if (d.mine) {
+                @if (d.stepCharges.length && !d.stepBilled && d.actions.includes('SUBMIT')) {
+                  <p class="mt-3 text-sm text-gray-600">
+                    Check the house and the bill above, generate the bill, then forward the application.
+                  </p>
+                }
                 @if (d.actions.length) {
                   <p class="mt-1 text-sm text-gray-600">You hold a role on this step. Choose what to do:</p>
                   <div class="mt-3 flex flex-wrap gap-2">
@@ -65,7 +122,7 @@ import {
                         [disabled]="acting()"
                         (click)="act(action)"
                       >
-                        {{ actionLabel(action) }}
+                        {{ buttonLabel(action) }}
                       </button>
                     }
                   </div>
@@ -79,6 +136,48 @@ import {
               }
             }
           </section>
+
+          @for (unit of d.application.linkedUnits ?? []; track unit.id) {
+            <section class="shrink-0 rounded-lg bg-white p-5" [attr.aria-labelledby]="'house-' + unit.id">
+              <h2 [id]="'house-' + unit.id" class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-3">
+                The house applied for
+              </h2>
+              <dl class="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4 text-sm">
+                <div>
+                  <dt class="text-xs text-gray-500">Unit</dt>
+                  <dd class="font-medium text-gray-900">{{ unit.name || '—' }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-gray-500">Unit code</dt>
+                  <dd class="font-medium text-gray-900">{{ unit.assignedNumber || '—' }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-gray-500">Building</dt>
+                  <dd class="font-medium text-gray-900">{{ unit.floor?.asset?.name || '—' }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-gray-500">Floor</dt>
+                  <dd class="font-medium text-gray-900">{{ unit.floor?.name || '—' }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-gray-500">Area</dt>
+                  <dd class="font-medium text-gray-900">{{ area(unit.area) }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-gray-500">Net area</dt>
+                  <dd class="font-medium text-gray-900">{{ area(unit.netArea) }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-gray-500">Gross area</dt>
+                  <dd class="font-medium text-gray-900">{{ area(unit.grossArea) }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-gray-500">Description</dt>
+                  <dd class="font-medium text-gray-900">{{ unit.description || '—' }}</dd>
+                </div>
+              </dl>
+            </section>
+          }
 
           <div class="shrink-0 rounded-lg bg-white">
             <mat-tab-group animationDuration="0ms" mat-stretch-tabs="false">
@@ -146,7 +245,7 @@ import {
                             <td class="py-2 pr-3 text-gray-900">
                               {{ entry.workflowStep?.sequence ? entry.workflowStep?.sequence + '. ' : '' }}{{ entry.workflowStep?.name }}
                             </td>
-                            <td class="py-2 pr-3 text-gray-900">{{ actionLabel(entry.actionType) }}</td>
+                            <td class="py-2 pr-3 text-gray-900">{{ actionDone(entry.actionType, entry.workflowStep?.sequence) }}</td>
                             <td class="py-2 pr-3 font-medium" [class]="statusClass(entry.status)">{{ label(entry.status) }}</td>
                             <td class="py-2 pr-3 text-gray-900">{{ entry.actor?.name || '—' }}</td>
                           </tr>
@@ -183,9 +282,31 @@ export class DeskApplicationPage extends BaseComponent implements OnInit {
     this.desk()?.application.assignedNumber ? `Application ${this.desk()!.application.assignedNumber}` : 'Application',
   );
 
+  readonly bills = signal<ApplicationBill[]>([]);
+  /** The bill generated at the current step, once there is one. */
+  readonly stepBill = computed(() => {
+    const step = this.desk()?.currentStep?.name;
+    return step ? (this.bills().find((bill) => bill.stepName === step) ?? null) : null;
+  });
+
   readonly statusClass = statusClass;
   readonly actionLabel = actionLabel;
+  readonly actionDone = actionDone;
   readonly negative = isNegativeAction;
+
+  /** At a billing step SUBMIT is how the bill is generated, so it says so. */
+  buttonLabel(action: string): string {
+    return action === 'SUBMIT' && this.desk()?.stepCharges?.length ? 'Generate bill' : actionLabel(action);
+  }
+
+  /** A rate held as a fraction (0.18), shown as a percentage. */
+  percent(rate?: number | null): string {
+    return rate === null || rate === undefined ? '—' : `${+(rate * 100).toFixed(2)}%`;
+  }
+
+  area(value?: number | null): string {
+    return value === null || value === undefined ? '—' : `${value} m²`;
+  }
 
   override actionButtons: ActionButton[] = [
     {
@@ -210,12 +331,18 @@ export class DeskApplicationPage extends BaseComponent implements OnInit {
   async act(action: string): Promise<void> {
     const d = this.desk();
     if (!d) return;
+    const label = this.buttonLabel(action);
+    const message =
+      label === 'Generate bill'
+        ? `Generate the ${d.currentStep?.name} bill for application ${d.application.assignedNumber}? ` +
+          'It is sent for a GePG control number.'
+        : `${label} application ${d.application.assignedNumber} at step ${d.currentStep?.name}?`;
     const confirmed = await firstValueFrom(
       this.notify
         .confirm({
-          title: actionLabel(action),
-          message: `${actionLabel(action)} application ${d.application.assignedNumber} at step ${d.currentStep?.name}?`,
-          confirmText: actionLabel(action).toUpperCase(),
+          title: label,
+          message,
+          confirmText: label.toUpperCase(),
           confirmButtonColor: isNegativeAction(action) ? 'red' : undefined,
         })
         .afterClosed(),
@@ -238,7 +365,7 @@ export class DeskApplicationPage extends BaseComponent implements OnInit {
   private async load(): Promise<void> {
     this.loading.set(true);
     try {
-      const [desk, history] = await Promise.all([
+      const [desk, history, bills] = await Promise.all([
         this.fs.fetch({ query: DESK_APPLICATION, variables: { processUid: this.id }, fetchPolicy: 'network-only' }),
         this.fs.fetch({
           query: DESK_APPLICATION_HISTORY,
@@ -246,9 +373,16 @@ export class DeskApplicationPage extends BaseComponent implements OnInit {
           list: true,
           fetchPolicy: 'network-only',
         }),
+        this.fs.fetch({
+          query: DESK_APPLICATION_BILLS,
+          variables: { processUid: this.id },
+          list: true,
+          fetchPolicy: 'network-only',
+        }),
       ]);
       this.desk.set(desk ?? null);
       this.history.set(Array.isArray(history) ? history : []);
+      this.bills.set(Array.isArray(bills) ? bills : []);
     } finally {
       this.loading.set(false);
     }

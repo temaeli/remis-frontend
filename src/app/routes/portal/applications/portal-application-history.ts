@@ -43,7 +43,7 @@ import {
                 <time class="text-xs text-gray-500" [attr.datetime]="entry.actedAt">{{ entry.actedAt | date: 'medium' }}</time>
               </div>
               <p class="mt-0.5 text-sm text-gray-700">
-                {{ actionDone(entry.actionType) }} by {{ entry.byYou ? 'you' : 'staff' }}
+                {{ actionDone(entry.actionType, entry.sequence) }} by {{ entry.byYou ? 'you' : 'staff' }}
                 @if (entry.status) {
                   · <span class="font-medium" [class]="statusClass(entry.status)">{{ label(entry.status) }}</span>
                 }
