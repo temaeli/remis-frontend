@@ -90,6 +90,48 @@ export const MY_APPLICATION_BILLS = gql`
   }
 `;
 
+/** One action on one of the user's applications; staff are not named. */
+export interface ApplicationHistoryEntry {
+  sequence?: number;
+  stepName?: string;
+  actionType?: string;
+  status?: string;
+  actedAt?: string;
+  /** True when the applicant took this action themselves. */
+  byYou?: boolean;
+}
+
+/** What has been done on one of the signed-in person's applications, oldest first; another person's gives none. */
+export const MY_APPLICATION_HISTORY = gql`
+  query myApplicationHistory($processUid: String) {
+    myApplicationHistory(processUid: $processUid) {
+      sequence
+      stepName
+      actionType
+      status
+      actedAt
+      byYou
+    }
+  }
+`;
+
+/** What an action did, in the past tense, as the applicant reads it. */
+const DONE_ACTIONS: Record<string, string> = {
+  FORWARD: 'Moved forward',
+  BACK: 'Sent back',
+  APPROVE: 'Approved',
+  CLOSE: 'Closed',
+  SUBMIT: 'Submitted',
+  REVIEW: 'Reviewed',
+  REJECT: 'Rejected',
+  CANCEL: 'Cancelled',
+  COMPLETE: 'Completed',
+  NOTIFY: 'Notified',
+  JUMP: 'Moved',
+};
+
+export const actionDone = (action?: string): string => (action ? (DONE_ACTIONS[action] ?? action) : '');
+
 const DONE = [
   'APPROVED',
   'COMPLETED',
