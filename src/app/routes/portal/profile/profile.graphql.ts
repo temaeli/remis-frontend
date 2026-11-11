@@ -91,7 +91,6 @@ export interface MyDeclaration {
   uid: string;
   name: string;
   description?: string;
-  subcategoryName?: string;
   accepted: boolean;
   acceptedAt?: string;
 }
@@ -257,7 +256,6 @@ const DECLARATION_FIELDS = `
   uid
   name
   description
-  subcategoryName
   accepted
   acceptedAt
 `;

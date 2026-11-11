@@ -15,7 +15,6 @@ const DECLARATIONS_ACCEPTED_BY_PERSON = gql`
       uid
       name
       description
-      subcategoryName
       acceptedAt
     }
   }
@@ -35,7 +34,6 @@ export const personDeclarationsPanel = (
     'index',
     'name as Declaration',
     'description as Wording',
-    'subcategoryName as Subcategory',
     { field: 'acceptedAt', header: 'Accepted' },
   ],
   fetchParameter: {
