@@ -8,6 +8,7 @@ import { ActionButton } from '@shared/components/action-buttons/action-buttons.i
 import { getDisplayName } from '@shared/components/view-component/view.helpers';
 import { ApplicationBill, actionDone, statusClass } from '@routes/portal/applications/portal-application.shared';
 import { PortalApplicationBills } from '@routes/portal/applications/portal-application-bills';
+import { DeskApplicationDocuments } from './desk-application-documents';
 import {
   ACT_ON_APPLICATION,
   DESK_APPLICATION,
@@ -29,7 +30,7 @@ import {
  */
 @Component({
   selector: 'app-desk-application',
-  imports: [PageHeaderComponent, MatTabsModule, DatePipe, DecimalPipe, PortalApplicationBills],
+  imports: [PageHeaderComponent, MatTabsModule, DatePipe, DecimalPipe, PortalApplicationBills, DeskApplicationDocuments],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="size-full flex-1 flex flex-col gap-3 overflow-y-auto pb-4">
@@ -126,6 +127,10 @@ import {
                       </button>
                     }
                   </div>
+                } @else if (d.missingDocuments.length) {
+                  <p class="mt-1 text-sm text-amber-700">
+                    Upload the documents this step requires (see Documents below), then you can forward the application.
+                  </p>
                 } @else {
                   <p class="mt-1 text-sm text-amber-700">This step offers no action. Check the step's set-up in Workflow Management.</p>
                 }
@@ -136,6 +141,8 @@ import {
               }
             }
           </section>
+
+          <app-desk-application-documents class="shrink-0" [desk]="d" (changed)="load()" />
 
           @for (unit of d.application.linkedUnits ?? []; track unit.id) {
             <section class="shrink-0 rounded-lg bg-white p-5" [attr.aria-labelledby]="'house-' + unit.id">
@@ -373,7 +380,7 @@ export class DeskApplicationPage extends BaseComponent implements OnInit {
     }
   }
 
-  private async load(): Promise<void> {
+  async load(): Promise<void> {
     this.loading.set(true);
     try {
       const [desk, history, bills] = await Promise.all([

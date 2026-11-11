@@ -24,7 +24,51 @@ export interface DeskApplication {
   stepCharges: DeskStepCharge[];
   /** True once the current step has billed this application. */
   stepBilled: boolean;
+  /** The document types the current step requires. */
+  requiredDocuments: string[];
+  /** Required types with no document yet; forwarding waits for them. */
+  missingDocuments: string[];
+  /** Every document on the application, newest first. */
+  documents: DeskDocument[];
 }
+
+/** A document on an application. */
+export interface DeskDocument {
+  uid: string;
+  name?: string;
+  attachmentType?: string;
+  mediaType?: string;
+  uploadedAt?: string;
+  uploadedBy?: string;
+  /** The step it was filed at; null while pending. */
+  stepName?: string | null;
+  /** True until the step it was uploaded at is acted on. */
+  pending: boolean;
+}
+
+/** The document kinds the database knows (remis_core_schema.attachment_types). */
+export const ATTACHMENT_TYPES = [
+  'NATIONAL_ID',
+  'PASSPORT',
+  'DRIVING_LICENSE',
+  'BIRTH_CERTIFICATE',
+  'MARRIAGE_CERTIFICATE',
+  'DEATH_CERTIFICATE',
+  'EDUCATIONAL_CERTIFICATE',
+  'MEDICAL_CERTIFICATE',
+  'TAXPAYER_IDENTIFICATION_NUMBER',
+  'BUSINESS_REGISTRATION_NUMBER',
+  'INCORPORATION_NUMBER',
+  'TITLE_DEED',
+  'CONTRACT',
+  'INVOICE',
+  'RECEIPT',
+  'REPORT',
+  'CERTIFICATE',
+  'DOCUMENT',
+  'IMAGE',
+  'OTHER',
+];
 
 /** The house (unit) an application is about. */
 export interface DeskUnit {
@@ -101,6 +145,55 @@ const DESK_FIELDS = `
     validDays
   }
   stepBilled
+  requiredDocuments
+  missingDocuments
+  documents {
+    uid
+    name
+    attachmentType
+    mediaType
+    uploadedAt
+    uploadedBy
+    stepName
+    pending
+  }
+`;
+
+export const UPLOAD_APPLICATION_DOCUMENT = gql`
+  mutation uploadApplicationDocument(
+    $processUid: String
+    $attachmentType: AttachmentType
+    $fileName: String
+    $data: String
+  ) {
+    uploadApplicationDocument(
+      processUid: $processUid
+      attachmentType: $attachmentType
+      fileName: $fileName
+      data: $data
+    ) {
+      ${responseGqlFields('uid')}
+    }
+  }
+`;
+
+export const REMOVE_APPLICATION_DOCUMENT = gql`
+  mutation removeApplicationDocument($processUid: String, $attachmentUid: String) {
+    removeApplicationDocument(processUid: $processUid, attachmentUid: $attachmentUid) {
+      status
+      message
+    }
+  }
+`;
+
+export const DESK_APPLICATION_DOCUMENT = gql`
+  query deskApplicationDocument($attachmentUid: String) {
+    deskApplicationDocument(attachmentUid: $attachmentUid) {
+      name
+      mediaType
+      data
+    }
+  }
 `;
 
 export const DESK_APPLICATIONS = gql`
