@@ -20,8 +20,21 @@ import {
 export const WORKFLOW_MANAGEMENT_ROUTES: TypedRoutes = [
   {
     path: '',
-    redirectTo: 'workflow-definitions',
+    redirectTo: 'dashboard',
     pathMatch: 'full',
+  },
+  {
+    path: 'dashboard',
+    data: {
+      isMenu: true,
+      name: 'Dashboard',
+      icon: 'dashboard',
+      dashboard: 'workflow',
+      dashboardTitle: 'Workflow Management',
+      dashboardSubtitle: 'Routes, the cases travelling them, and the actions taken',
+    },
+    loadComponent: () =>
+      import('@shared/components/module-dashboard/module-dashboard-page').then((m) => m.ModuleDashboardPage),
   },
 
   // The routes themselves.

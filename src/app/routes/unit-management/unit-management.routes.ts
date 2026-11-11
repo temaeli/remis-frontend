@@ -89,6 +89,21 @@ export const UNIT_MANAGEMENT_ROUTES: TypedRoutes = [
     pathMatch: 'full',
   },
 
+  // Units, their current statuses, what is published, and status changes over time.
+  {
+    path: 'dashboard',
+    data: {
+      isMenu: true,
+      name: 'Dashboard',
+      icon: 'dashboard',
+      dashboard: 'units',
+      dashboardTitle: 'Unit Management',
+      dashboardSubtitle: 'Units, where they stand, and what is on the market',
+    },
+    loadComponent: () =>
+      import('@shared/components/module-dashboard/module-dashboard-page').then((m) => m.ModuleDashboardPage),
+  },
+
   ...lookupRoutes([UNIT]),
   ...recordDetailRoutes(),
 

@@ -9,6 +9,8 @@ import {
   REPORT_MAX_PAGE_SIZE,
 } from './billing-dashboard.graphql';
 import { BillingOverview } from './billing-overview';
+import { ModuleDashboardView } from '@shared/components/module-dashboard/module-dashboard';
+import { MODULE_DASHBOARD_QUERIES } from '@shared/components/module-dashboard/module-dashboard.queries';
 
 /**
  * How many report pages one visit reads, at the backend's largest page size.
@@ -33,7 +35,7 @@ const MAX_PAGES = 4;
 @Component({
   selector: 'app-billing-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BillingOverview],
+  imports: [BillingOverview, ModuleDashboardView],
   host: { class: 'block min-h-full rounded-xl bg-white p-4 md:p-6' },
   template: `
     <header class="mb-4">
@@ -42,7 +44,11 @@ const MAX_PAGES = 4;
         What has been billed, what has come in, and everything that needs a decision.
       </p>
     </header>
-    <!-- module counters -->
+    <!-- module counters: this month, trends and status records, from the backend's billingDashboard -->
+    <section aria-labelledby="billing-counters-heading" class="mb-6">
+      <h2 id="billing-counters-heading" class="sr-only">Billing activity</h2>
+      <app-module-dashboard [query]="countersQuery" />
+    </section>
     <app-billing-overview
       [rows]="rows()"
       [loading]="loading()"
@@ -53,6 +59,9 @@ const MAX_PAGES = 4;
 })
 export class BillingDashboard implements OnInit {
   private readonly fs = inject(FetchService);
+
+  /** The backend counters shown above the report-based overview. */
+  readonly countersQuery = MODULE_DASHBOARD_QUERIES.billing;
 
   readonly rows = signal<BillingReportRow[]>([]);
   readonly loading = signal(true);
