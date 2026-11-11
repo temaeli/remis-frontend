@@ -12,6 +12,7 @@ import { UnitManagement } from './routes/unit-management/unit-management';
 import { Billing } from './routes/billing/billing';
 import { WorkflowManagement } from './routes/workflow-management/workflow-management';
 import { Notifications } from './routes/notifications/notifications';
+import { Applications } from './routes/applications/applications';
 
 export const APP_ROUTES: TypedRoutes = [
   {
@@ -61,6 +62,26 @@ export const APP_ROUTES: TypedRoutes = [
     data: { icon: 'user', visibleFor: ['external'] },
     loadComponent: () => import('./routes/portal/portal').then((m) => m.Portal),
     loadChildren: () => import('./routes/portal/portal.routes'),
+  },
+
+  /**
+   * Staff working the applications external users submit. The tile needs
+   * ROLE_VIEW_APPLICATION_MODULE; the list ROLE_VIEW_ALL_APPLICATION, acting
+   * ROLE_UPDATE_APPLICATION plus a role on the step the application waits at.
+   */
+  {
+    path: 'applications',
+    title: 'Applications',
+    component: Applications,
+    canActivate: [externalUserGuard, permissionGuard],
+    data: {
+      isMenu: true,
+      // From the SVG set: the staff landing tiles have no Material fallback.
+      icon: 'inbox',
+      visibleFor: ['internal'],
+      permissions: ['ROLE_VIEW_APPLICATION_MODULE'],
+    },
+    loadChildren: () => import('./routes/applications/applications.routes'),
   },
 
   {

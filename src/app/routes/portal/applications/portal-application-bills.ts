@@ -3,6 +3,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { FetchService } from '@shared/fetch/fetch.service';
 import { getDisplayName } from '@shared/components/view-component/view.helpers';
+import { DESK_APPLICATION_BILLS } from '@routes/applications/application-desk.shared';
 import { ApplicationBill, MY_APPLICATION_BILLS, statusClass } from './portal-application.shared';
 
 /**
@@ -10,6 +11,9 @@ import { ApplicationBill, MY_APPLICATION_BILLS, statusClass } from './portal-app
  * acted at a step that charges something (application fee, deposit, balance).
  * A bill shows its control number once GePG has issued one; its lines open
  * beneath it.
+ *
+ * Used by the portal (the applicant's own application) and, with `staff`, by
+ * the staff Applications module (any application).
  */
 @Component({
   selector: 'app-portal-application-bills',
@@ -20,8 +24,8 @@ import { ApplicationBill, MY_APPLICATION_BILLS, statusClass } from './portal-app
       <p class="p-6 text-sm text-gray-600">Loading the bills…</p>
     } @else if (!bills().length) {
       <p class="p-6 text-sm text-gray-600">
-        No bills have been issued for this application yet. A bill appears here when your application reaches a
-        step that charges a fee.
+        No bills have been issued for this application yet. A bill appears here when
+        {{ staff() ? 'the application passes' : 'your application reaches' }} a step that charges a fee.
       </p>
     } @else {
       <div class="overflow-x-auto p-4">
@@ -112,6 +116,8 @@ export class PortalApplicationBills {
 
   /** The application whose bills are shown. */
   readonly processUid = input.required<string>();
+  /** True in the staff module: reads any application's bills, not only the signed-in person's. */
+  readonly staff = input(false);
 
   readonly bills = signal<ApplicationBill[]>([]);
   readonly loading = signal(true);
@@ -138,7 +144,7 @@ export class PortalApplicationBills {
     this.loading.set(true);
     try {
       const list = await this.fs.fetch({
-        query: MY_APPLICATION_BILLS,
+        query: this.staff() ? DESK_APPLICATION_BILLS : MY_APPLICATION_BILLS,
         variables: { processUid },
         list: true,
         fetchPolicy: 'network-only',
