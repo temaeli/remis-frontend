@@ -331,9 +331,12 @@ export const MESSAGE_TYPE_OPTIONS: Option[] = MESSAGE_TYPES.map((value) => ({
 }));
 
 /**
- * The thirty-six labels of the PostgreSQL enum `remis_core_schema.statuses`
- * (as the DBA defined it on 2026-11-05), mirroring `CoreStatus` on the backend.
- * The two lists have to stay in step.
+ * The labels of the PostgreSQL enum `remis_core_schema.statuses` (as the DBA
+ * defined it on 2026-11-11), mirroring `CoreStatus` on the backend. The two
+ * lists have to stay in step.
+ *
+ * WIP is no longer in the DBA's definition but stays until the rows and the
+ * project screen that use it move to another status (backend V104).
  *
  * Declared here, above MESSAGE, because lookups below read it while the module loads.
  */
@@ -374,6 +377,37 @@ export enum CoreStatus {
   AGREEMENT_SIGNED = 'AGREEMENT_SIGNED',
   COMPLETED = 'COMPLETED',
   IN_REVIEW = 'IN_REVIEW',
+  // Added by the DBA on 2026-11-11 (backend V104), in the definition's order.
+  PUBLISHED = 'PUBLISHED',
+  REVIEWED = 'REVIEWED',
+  PROPOSED = 'PROPOSED',
+  PLANNED = 'PLANNED',
+  NOT_STARTED = 'NOT_STARTED',
+  STARTED = 'STARTED',
+  IN_PROGRESS = 'IN_PROGRESS',
+  ON_HOLD = 'ON_HOLD',
+  SUSPENDED = 'SUSPENDED',
+  RESUMED = 'RESUMED',
+  TERMINATED = 'TERMINATED',
+  CLOSED = 'CLOSED',
+  ARCHIVED = 'ARCHIVED',
+  AVAILABLE = 'AVAILABLE',
+  OCCUPIED = 'OCCUPIED',
+  BOOKED = 'BOOKED',
+  UNDER_MAINTENANCE = 'UNDER_MAINTENANCE',
+  UNDER_RENOVATION = 'UNDER_RENOVATION',
+  UNDER_CONSTRUCTION = 'UNDER_CONSTRUCTION',
+  UNAVAILABLE = 'UNAVAILABLE',
+  VACANT = 'VACANT',
+  PARTIALLY_OCCUPIED = 'PARTIALLY_OCCUPIED',
+  LOCKED = 'LOCKED',
+  BLOCKED = 'BLOCKED',
+  PENDING_INSPECTION = 'PENDING_INSPECTION',
+  PENDING_ALLOCATION = 'PENDING_ALLOCATION',
+  ALLOCATED = 'ALLOCATED',
+  SOLD = 'SOLD',
+  LEASED = 'LEASED',
+  DECOMMISSIONED = 'DECOMMISSIONED',
 }
 
 export const CORE_STATUS_OPTIONS: Option[] = Object.values(CoreStatus).map((value) => ({
@@ -2976,10 +3010,12 @@ export const OBSERVATION = defineLookup({
 });
 
 /**
- * A declaration's wording, under a subcategory, which people accept
- * (`bio_data_declarations`). The code, name and description may not hold a
- * quote, `"`, `&`, `<` or `>`, and the code not a space either (declarations33
- * to 35).
+ * A declaration's wording, which people accept (`bio_data_declarations`). The
+ * code, name and description may not hold a quote, `"`, `&`, `<` or `>`, and the
+ * code not a space either (declarations33 to 35).
+ *
+ * No subcategory since the DBA's change of 2026-11-11. Who declared it and when
+ * are set by the backend from whoever saves it first.
  */
 export const DECLARATION = defineLookup({
   slug: 'declarations',
@@ -2991,13 +3027,16 @@ export const DECLARATION = defineLookup({
   subtitle: 'What a person declares and accepts',
   icon: 'list',
   extraGqlFields: `
-  subcategory {
-    ${lookupRefGqlFields}
+  declaredBy {
+    id
+    name
   }
+  declaredAt
 `,
-  extraFields: [parentSelect('subcategoryUid', 'Subcategory', () => SUBCATEGORY)],
-  extraColumns: [{ field: 'subcategory', valueFn: (row) => row?.subcategory?.name }],
-  toModel: (data) => ({ subcategoryUid: data?.subcategory?.id }),
+  extraColumns: [
+    { field: 'declaredBy', header: 'Declared By', valueFn: (row) => row?.declaredBy?.name },
+    { field: 'declaredAt', header: 'Declared On', type: 'date' },
+  ],
 });
 
 /**

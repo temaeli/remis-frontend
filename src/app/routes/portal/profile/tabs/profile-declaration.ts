@@ -30,9 +30,6 @@ import { ACCEPT_MY_DECLARATION, MY_DECLARATIONS, MyDeclaration } from '../profil
         @for (row of rows(); track row.uid) {
           <section class="rounded-lg border border-gray-200 p-4 flex flex-col gap-3">
             <h3 class="m-0 text-base font-semibold text-gray-900">{{ row.name }}</h3>
-            @if (row.subcategoryName) {
-              <p class="m-0 text-xs text-gray-500">{{ row.subcategoryName }}</p>
-            }
             <p class="m-0 text-sm text-gray-700 whitespace-pre-line">{{ row.description }}</p>
             <div class="flex items-center justify-end gap-2">
               @if (row.accepted) {
