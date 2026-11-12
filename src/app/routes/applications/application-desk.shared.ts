@@ -1,5 +1,6 @@
 import { gql } from '@apollo/client/core';
 import { responseGqlFields } from '@shared/fetch/graphql.constants';
+import { APPLICATION_BILL_FIELDS } from '@routes/portal/applications/portal-application.shared';
 
 /** One application as staff see it: the case, where it stands, and what you may do. */
 export interface DeskApplication {
@@ -254,22 +255,7 @@ export const DESK_APPLICATION_HISTORY = gql`
 export const DESK_APPLICATION_BILLS = gql`
   query deskApplicationBills($processUid: String) {
     deskApplicationBills(processUid: $processUid) {
-      uid
-      billNumber
-      controlNumber
-      stepName
-      description
-      amount
-      currency
-      raisedAt
-      expiresAt
-      status
-      items {
-        name
-        quantity
-        unitAmount
-        amount
-      }
+      ${APPLICATION_BILL_FIELDS}
     }
   }
 `;

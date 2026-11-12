@@ -322,7 +322,16 @@ class Paper {
     const url = this.doc.output('bloburl');
     if (!window.open(url, '_blank')) this.doc.save(`${fileName}.pdf`);
   }
+
+  /** Hands the finished paper to `deliver` (a preview popup, say), or opens it as before. */
+  finish(fileName: string, deliver?: PaperDelivery) {
+    if (deliver) deliver(this.doc.output('blob'), `${fileName}.pdf`);
+    else this.open(fileName);
+  }
 }
+
+/** Where a finished paper goes instead of a new tab: the PDF and the name to save it under. */
+export type PaperDelivery = (pdf: Blob, fileName: string) => void;
 
 /** The lines both bills end with: who prepared and printed it, and where it is collected. */
 const billClosing = (paper: Paper, bill: BillPaper, by: PrintedBy) => {
@@ -336,7 +345,11 @@ const billClosing = (paper: Paper, bill: BillPaper, by: PrintedBy) => {
 };
 
 /** The government bill: what is owed, by whom, on which control number, and how to pay it. */
-export async function printGovernmentBill(bill: BillPaper, by: PrintedBy): Promise<void> {
+export async function printGovernmentBill(
+  bill: BillPaper,
+  by: PrintedBy,
+  deliver?: PaperDelivery,
+): Promise<void> {
   const paper = new Paper();
   paper.heading(await loadEmblem(), bill.institution, 'Government Bill');
 
@@ -369,7 +382,7 @@ export async function printGovernmentBill(bill: BillPaper, by: PrintedBy): Promi
   paper.paragraph(steps.english, LEFT + 30 + half, half - 10);
 
   paper.footer();
-  paper.open(`bill-${bill.controlNumber}`);
+  paper.finish(`bill-${bill.controlNumber}`, deliver);
 }
 
 /**
@@ -379,7 +392,11 @@ export async function printGovernmentBill(bill: BillPaper, by: PrintedBy): Promi
  * the MT103 is the beneficiary account, and field 70 the control number with
  * `/ROC/` before it, exactly as the guide gives them.
  */
-export async function printTransferForm(bill: BillPaper, by: PrintedBy): Promise<void> {
+export async function printTransferForm(
+  bill: BillPaper,
+  by: PrintedBy,
+  deliver?: PaperDelivery,
+): Promise<void> {
   const paper = new Paper();
   paper.gap = 2;
   const emblemData = await loadEmblem();
@@ -443,11 +460,15 @@ export async function printTransferForm(bill: BillPaper, by: PrintedBy): Promise
     paper.footer();
   });
 
-  paper.open(`transfer-${bill.controlNumber}`);
+  paper.finish(`transfer-${bill.controlNumber}`, deliver);
 }
 
 /** The receipt for one payment GePG has reported against a bill. */
-export async function printReceipt(receipt: ReceiptPaper, by: PrintedBy): Promise<void> {
+export async function printReceipt(
+  receipt: ReceiptPaper,
+  by: PrintedBy,
+  deliver?: PaperDelivery,
+): Promise<void> {
   const paper = new Paper();
   paper.heading(
     await loadEmblem(),
@@ -485,7 +506,7 @@ export async function printReceipt(receipt: ReceiptPaper, by: PrintedBy): Promis
   paper.row('Signature', '.......................................');
 
   paper.footer();
-  paper.open(`receipt-${receipt.receiptNumber}`);
+  paper.finish(`receipt-${receipt.receiptNumber}`, deliver);
 }
 
 /** Bank and account names are typed in by a clerk, and this is put on the page as markup. */
