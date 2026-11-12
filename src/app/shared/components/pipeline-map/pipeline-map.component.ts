@@ -13,6 +13,8 @@ import {
 } from '@angular/core';
 import { TANZANIA_BOUNDARY } from '@shared/data/tanzania-boundary';
 import * as L from 'leaflet';
+// Must come before the plugins: they read the global L as they load.
+import './leaflet-global';
 import 'leaflet-fullscreen';
 import 'leaflet-measure';
 import 'leaflet-boundary-canvas';

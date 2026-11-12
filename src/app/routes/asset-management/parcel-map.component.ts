@@ -14,6 +14,8 @@ import {
 import { DecimalPipe } from '@angular/common';
 import { gql } from '@apollo/client/core';
 import * as L from 'leaflet';
+// Must come before the plugin: it reads the global L as it loads.
+import '@shared/components/pipeline-map/leaflet-global';
 import 'leaflet-fullscreen';
 
 import { FetchService } from '@shared/fetch/fetch.service';
