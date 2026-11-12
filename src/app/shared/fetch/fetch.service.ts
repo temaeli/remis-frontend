@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable, of, shareReplay, Subscription, tap } from 'rxjs';
-import { catchError, firstValueFrom, map, merge } from 'rxjs';
+import { catchError, finalize, firstValueFrom, map, merge } from 'rxjs';
 import { NotificationService } from '../services/notification.service';
 import { loadingService } from '@core/loading/loader.service';
 import { isValue } from '@core/helpers';
@@ -90,8 +90,11 @@ export class FetchService {
   private makeRequest(fp: FetchParameter, key: string, shouldCache?: boolean): Observable<any> {
     let res$: Observable<any>;
 
-    // Show loader
-    if (fp.showLoading !== false) this.ls.show(fp.loadingOn ?? 'no-content');
+    // Show loader. The same target is hidden when the request ends, whether it
+    // succeeded or failed (finalize below); before, a default target was never
+    // hidden, so its overlay stayed and its retries ran on.
+    const loaderTarget = fp.showLoading !== false ? (fp.loadingOn ?? 'no-content') : undefined;
+    if (loaderTarget) this.ls.show(loaderTarget);
 
     if (fp.defaultRes !== undefined && Object.values(fp.variables || {}).some((v) => !isValue(v))) {
       res$ = of(fp.defaultRes);
@@ -118,7 +121,7 @@ export class FetchService {
       fp.handleException === false
         ? tap()
         : catchError((err: HttpErrorResponse, x) => this.handleException(err, fp, x)),
-      tap((res) => fp.loadingOn && this.ls.hide(fp.loadingOn)),
+      finalize(() => loaderTarget && this.ls.hide(loaderTarget)),
       // Store the final data in cache if caching is enabled
       tap((res) => shouldCache && this.cache.set(key, { data: res, timestamp: Date.now() })),
       tap((res) => this.handleListeners(res, fp)),

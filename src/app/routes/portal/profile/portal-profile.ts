@@ -9,6 +9,7 @@ import {
   MyProfileDetails,
   ProfileCompleteness,
 } from './profile.graphql';
+import { rememberProfileStatus } from './profile-complete.guard';
 import { ProfilePersonal } from './tabs/profile-personal';
 import { ProfileContact } from './tabs/profile-contact';
 import { ProfileTin } from './tabs/profile-tin';
@@ -194,5 +195,8 @@ export class PortalProfile extends BaseComponent implements OnInit {
       showLoading: false,
     });
     this.completeness.set(status ?? null);
+    // Lets the portal pages skip the check once the profile is complete, and
+    // makes them check again as soon as it is not.
+    rememberProfileStatus(this.auth, status ?? null);
   }
 }
