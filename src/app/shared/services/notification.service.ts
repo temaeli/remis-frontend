@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import Swal, { SweetAlertInput } from 'sweetalert2';
+import type { SweetAlertInput, SweetAlertOptions, SweetAlertResult } from 'sweetalert2';
 import { Router } from '@angular/router';
 import { catchError } from 'rxjs/operators';
 import { BehaviorSubject, of } from 'rxjs';
@@ -31,6 +31,15 @@ export const customClass = {
   // footer: 'footer-class',
   // timerProgressBar: 'timer-progress-bar-class',
 };
+
+/**
+ * `Swal.fire`, with sweetalert2 loaded on the first alert instead of at startup.
+ * This service is created during startup, so a static import put the library
+ * (and its styles) in the first download of every page. The result is the same
+ * promise `Swal.fire` returns.
+ */
+const fireSwal = (options: SweetAlertOptions): Promise<SweetAlertResult> =>
+  import('sweetalert2').then(({ default: Swal }) => Swal.fire(options));
 
 export interface PageError {
   message: string;
@@ -113,7 +122,7 @@ export class NotificationService {
     const title = this.tls.instant('Success');
     message = this.tls.instant(message);
 
-    return Swal.fire({
+    return fireSwal({
       title,
       html: message,
       icon: 'success',
@@ -128,7 +137,7 @@ export class NotificationService {
     const title = this.tls.instant('Attention');
     message = this.tls.instant(message);
 
-    return Swal.fire({
+    return fireSwal({
       title,
       html: message,
       icon: 'error',
@@ -143,7 +152,7 @@ export class NotificationService {
     const text = this.tls.instant('Unable to access resources');
 
     return catchError((error) => {
-      Swal.fire({
+      fireSwal({
         icon: 'error',
         title: message,
         text,
@@ -165,7 +174,7 @@ export class NotificationService {
     text = this.tls.instant(text);
     cancelButtonText = this.tls.instant(cancelButtonText);
 
-    return Swal.fire({
+    return fireSwal({
       title: message,
       icon: 'question',
       cancelButtonText,
@@ -197,7 +206,7 @@ export class NotificationService {
     confirmButtonText = this.tls.instant(confirmButtonText);
     cancelButtonText = this.tls.instant(cancelButtonText);
 
-    return Swal.fire({
+    return fireSwal({
       title,
       html: message,
       icon: 'question',

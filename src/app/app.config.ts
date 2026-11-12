@@ -15,7 +15,6 @@ import { PaginatorI18nService } from '@shared';
 import { SettingsService } from '@core/settings/settings.service';
 import { catchError, of, take, timeout } from 'rxjs';
 import { AuthService } from './routes/auth';
-import { getConfiguredECharts } from './configs/e-chart.config';
 import { createApollo } from './configs/graphql.config';
 import { provideEchartsCore } from 'ngx-echarts';
 import { APP_ROUTES } from './app.routes';
@@ -48,7 +47,11 @@ export const appConfig: ApplicationConfig = {
     ), // get user on startup without blocking app render indefinitely
 
     provideAppInitializer(async () => inject(SettingsService)),
-    provideEchartsCore({ echarts: getConfiguredECharts() }),
+    // Loaded the first time a chart is drawn, not at startup: echarts is large
+    // and most screens have no chart.
+    provideEchartsCore({
+      echarts: () => import('./configs/e-chart.config').then((m) => m.getConfiguredECharts()),
+    }),
 
     provideApollo(createApollo),
 

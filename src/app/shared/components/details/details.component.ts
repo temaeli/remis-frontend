@@ -34,8 +34,7 @@ import { ViewService } from '@shared/services/view.service';
 import { DetailsClass } from './details.class';
 import { DataGridComponent } from '../data-grid/data-grid.component';
 import { DragDropModule } from '@angular/cdk/drag-drop';
-import { ViewAttachmentComponent } from '../view-attachment/view-attachment.component';
-import { AttachmentParameter } from '../view-attachment/view-attachment.component';
+import type { AttachmentParameter } from '../view-attachment/view-attachment.component';
 import { SlidingTabIndicatorDirective } from '@shared/directives/sliding-tab-indicator.directive';
 import { ToObservablePipe } from '../../pipes/to-observable.pipe';
 import { ActionButtonsComponent } from '../action-buttons/action-buttons.component';
@@ -409,10 +408,12 @@ export class DetailsComponent extends DetailsClass implements OnInit, OnChanges,
     });
   }
 
-  viewAttachment(field: Field) {
+  async viewAttachment(field: Field) {
     const attachment: BaseAttachment = { extension: field.extension ?? 'pdf' };
     attachment[field?.value?.length > 500 ? 'data' : 'filePath'] = field.value;
 
+    // Loaded on demand: the viewer brings the PDF viewer library with it.
+    const { ViewAttachmentComponent } = await import('../view-attachment/view-attachment.component');
     this.vs.openDialog({
       component: ViewAttachmentComponent,
       width: '90%',

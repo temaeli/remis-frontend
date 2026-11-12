@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { MAT_ICONS } from './mat-icons.constants';
-import { SVG_ICONS } from './tag-icons.constants';
+import { svgIcons } from './svg-icon-set';
 
 export interface SvgIcon {
   name: string;
@@ -21,7 +21,10 @@ export class IconsService {
   defaultType: IconType = 'SVG';
   defaultIcon = 'circle_dashed';
 
-  svgIcons = SVG_ICONS;
+  /** Read on each use: the set is loaded at startup, after this service may exist. */
+  get svgIcons(): SvgIcon[] {
+    return svgIcons();
+  }
 
   materialIcons = Object.keys(MAT_ICONS)
     .map((k: string) => (MAT_ICONS as any)[k])

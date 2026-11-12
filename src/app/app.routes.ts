@@ -1,19 +1,13 @@
-import { Settings } from './routes/settings/settings';
-import { AuthLayoutComponent } from './routes/auth/auth-layout';
 import { TypedRoutes } from '@core';
-import { UserModuleComp } from './routes/user/user';
 import { externalUserGuard, portalGuard } from './routes/auth/external-user.guard';
 import { permissionGuard } from './routes/auth/permission.guard';
-import { ResetComponent } from '@routes/auth/register/reset/reset.component';
-import { ProjectManagement } from './routes/project-management/project-management';
-import { AgreementManagement } from './routes/agreement-management/agreement-management';
-import { AssetManagement } from './routes/asset-management/asset-management';
-import { UnitManagement } from './routes/unit-management/unit-management';
-import { Billing } from './routes/billing/billing';
-import { WorkflowManagement } from './routes/workflow-management/workflow-management';
-import { Notifications } from './routes/notifications/notifications';
-import { Applications } from './routes/applications/applications';
 
+/**
+ * Every module shell is loaded with `loadComponent`, never `component`. A shell
+ * imports its own routes file to build the sidebar, and those routes import the
+ * module's lookups, forms and maps — so one eager shell put a whole module, and
+ * the libraries it uses, in the startup bundle of every user.
+ */
 export const APP_ROUTES: TypedRoutes = [
   {
     path: '',
@@ -27,8 +21,14 @@ export const APP_ROUTES: TypedRoutes = [
 
   {
     path: 'password-reset/:token',
-    component: AuthLayoutComponent,
-    children: [{ path: '', component: ResetComponent }],
+    loadComponent: () => import('./routes/auth/auth-layout').then((m) => m.AuthLayoutComponent),
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./routes/auth/register/reset/reset.component').then((m) => m.ResetComponent),
+      },
+    ],
   },
   {
     path: 'staff-landing',
@@ -45,7 +45,7 @@ export const APP_ROUTES: TypedRoutes = [
   {
     path: 'user',
     title: 'User',
-    component: UserModuleComp,
+    loadComponent: () => import('./routes/user/user').then((m) => m.UserModuleComp),
     data: { isMenu: false, icon: 'user' },
     canActivate: [externalUserGuard],
     loadChildren: () => import('./routes/user/user.routes'),
@@ -72,7 +72,7 @@ export const APP_ROUTES: TypedRoutes = [
   {
     path: 'applications',
     title: 'Applications',
-    component: Applications,
+    loadComponent: () => import('./routes/applications/applications').then((m) => m.Applications),
     canActivate: [externalUserGuard, permissionGuard],
     data: {
       isMenu: true,
@@ -87,7 +87,8 @@ export const APP_ROUTES: TypedRoutes = [
   {
     path: 'asset-management',
     title: 'Asset Management',
-    component: AssetManagement,
+    loadComponent: () =>
+      import('./routes/asset-management/asset-management').then((m) => m.AssetManagement),
     canActivate: [externalUserGuard, permissionGuard],
     data: {
       isMenu: true,
@@ -105,7 +106,8 @@ export const APP_ROUTES: TypedRoutes = [
   {
     path: 'project-management',
     title: 'Project Management',
-    component: ProjectManagement,
+    loadComponent: () =>
+      import('./routes/project-management/project-management').then((m) => m.ProjectManagement),
     canActivate: [externalUserGuard, permissionGuard],
     data: {
       isMenu: true,
@@ -121,7 +123,8 @@ export const APP_ROUTES: TypedRoutes = [
   {
     path: 'unit-management',
     title: 'Unit Management',
-    component: UnitManagement,
+    loadComponent: () =>
+      import('./routes/unit-management/unit-management').then((m) => m.UnitManagement),
     canActivate: [externalUserGuard, permissionGuard],
     data: {
       isMenu: true,
@@ -135,7 +138,10 @@ export const APP_ROUTES: TypedRoutes = [
   {
     path: 'agreement-management',
     title: 'Agreement Management',
-    component: AgreementManagement,
+    loadComponent: () =>
+      import('./routes/agreement-management/agreement-management').then(
+        (m) => m.AgreementManagement,
+      ),
     canActivate: [externalUserGuard, permissionGuard],
     data: {
       isMenu: true,
@@ -149,7 +155,7 @@ export const APP_ROUTES: TypedRoutes = [
   {
     path: 'billing',
     title: 'Billing',
-    component: Billing,
+    loadComponent: () => import('./routes/billing/billing').then((m) => m.Billing),
     canActivate: [externalUserGuard, permissionGuard],
     data: {
       isMenu: true,
@@ -163,7 +169,10 @@ export const APP_ROUTES: TypedRoutes = [
   {
     path: 'workflow-management',
     title: 'Workflow Management',
-    component: WorkflowManagement,
+    loadComponent: () =>
+      import('./routes/workflow-management/workflow-management').then(
+        (m) => m.WorkflowManagement,
+      ),
     canActivate: [externalUserGuard, permissionGuard],
     data: {
       isMenu: true,
@@ -180,7 +189,8 @@ export const APP_ROUTES: TypedRoutes = [
   {
     path: 'notifications',
     title: 'Notifications',
-    component: Notifications,
+    loadComponent: () =>
+      import('./routes/notifications/notifications').then((m) => m.Notifications),
     canActivate: [externalUserGuard, permissionGuard],
     data: {
       isMenu: true,
@@ -205,7 +215,7 @@ export const APP_ROUTES: TypedRoutes = [
   {
     path: 'settings',
     title: 'Settings',
-    component: Settings,
+    loadComponent: () => import('./routes/settings/settings').then((m) => m.Settings),
     canActivate: [externalUserGuard, permissionGuard],
     data: {
       isMenu: true,

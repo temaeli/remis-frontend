@@ -18,8 +18,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { ViewService } from '@shared/services/view.service';
 import { FetchService } from '@shared/fetch/fetch.service';
-import { AttachmentParameter } from '@shared/components/view-attachment/view-attachment.component';
-import { ViewAttachmentComponent } from '@shared/components/view-attachment/view-attachment.component';
+import type { AttachmentParameter } from '@shared/components/view-attachment/view-attachment.component';
 import { DELETE_ATTACHMENT, READ_ATTACHMENT, UPLOAD_ATTACHMENT } from './attachment.graphql';
 import { isValue } from '@core/helpers';
 import { BaseAttachment, MimeExtensionMap } from './attachment.interface';
@@ -220,6 +219,11 @@ export class AttachmentComponent implements OnInit {
     if (isObservable(this.field?.attachment?.data)) {
       this.field.attachment.data = await lastValueFrom(this.field.attachment.data as any);
     }
+    // Loaded on demand: the viewer brings the PDF viewer library with it, and
+    // every form with a file field would otherwise download it up front.
+    const { ViewAttachmentComponent } = await import(
+      '@shared/components/view-attachment/view-attachment.component'
+    );
     this.vs.openDialog({
       component: ViewAttachmentComponent,
       width: '90%',

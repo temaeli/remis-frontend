@@ -2,7 +2,7 @@
 import { Directive, AfterViewInit, OnDestroy, inject, ElementRef, Renderer2 } from '@angular/core';
 import { MatButtonToggleGroup } from '@angular/material/button-toggle';
 import { Subject, fromEvent, takeUntil, debounceTime } from 'rxjs';
-import { SVG_ICONS } from '../icon/tag-icons.constants';
+import { svgIcons } from '../icon/svg-icon-set';
 import { nodeFromString } from '../view-component/view.helpers';
 
 @Directive({
@@ -91,8 +91,8 @@ export class ScrollableToggleGroupDirective implements AfterViewInit, OnDestroy 
     this.renderer.setAttribute(button, 'type', 'button');
     this.renderer.setAttribute(button, 'aria-label', `Scroll ${dir}`);
 
-    const leftSvg = nodeFromString(SVG_ICONS.find((i) => i.name === 'caret_left')?.tag ?? '');
-    const rightSvg = nodeFromString(SVG_ICONS.find((i) => i.name === 'caret_right')?.tag ?? '');
+    const leftSvg = nodeFromString(svgIcons().find((i) => i.name === 'caret_left')?.tag ?? '');
+    const rightSvg = nodeFromString(svgIcons().find((i) => i.name === 'caret_right')?.tag ?? '');
 
     // Create icon
     const icon = this.renderer.createElement('mat-icon');
