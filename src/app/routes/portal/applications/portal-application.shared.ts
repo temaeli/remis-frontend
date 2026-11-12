@@ -48,6 +48,29 @@ export interface ApplicationBillItem {
   quantity?: number;
   unitAmount?: number;
   amount?: number;
+  /** The line as the printed bill and receipt list it. */
+  description?: string;
+}
+
+/** One payment GePG reported against a bill: what its Exchequer Receipt shows. */
+export interface ApplicationBillReceipt {
+  receiptNumber?: string;
+  receivedFrom?: string;
+  amount?: number;
+  balance?: number;
+  totalBilled?: number;
+  billReference?: string;
+  paymentControlNumber?: string;
+  paymentDate?: string;
+  channel?: string;
+}
+
+/** One account a bill can be paid into. */
+export interface ApplicationBillAccount {
+  bank?: string;
+  accountName?: string;
+  accountNumber?: string;
+  swiftCode?: string;
 }
 
 /** A bill raised on one of the user's applications, when staff acted at a step that charges something. */
@@ -64,28 +87,78 @@ export interface ApplicationBill {
   expiresAt?: string;
   status?: string;
   items?: ApplicationBillItem[];
+  /** True once what has been paid covers the bill. */
+  paid?: boolean;
+  totalPaid?: number;
+  balance?: number;
+  /** One per payment, newest first. */
+  receipts?: ApplicationBillReceipt[];
+  // What the printed government bill and transfer form carry.
+  institution?: string;
+  serviceProviderCode?: string;
+  paymentReference?: string;
+  payerName?: string;
+  payerPhone?: string;
+  currencyCode?: string;
+  currencyName?: string;
+  collectionCentre?: string;
+  accounts?: ApplicationBillAccount[];
 }
+
+/** What a bill on an application is read with, by the applicant and by staff alike. */
+export const APPLICATION_BILL_FIELDS = `
+  uid
+  billNumber
+  controlNumber
+  stepName
+  description
+  amount
+  currency
+  raisedAt
+  expiresAt
+  status
+  items {
+    name
+    quantity
+    unitAmount
+    amount
+    description
+  }
+  paid
+  totalPaid
+  balance
+  receipts {
+    receiptNumber
+    receivedFrom
+    amount
+    balance
+    totalBilled
+    billReference
+    paymentControlNumber
+    paymentDate
+    channel
+  }
+  institution
+  serviceProviderCode
+  paymentReference
+  payerName
+  payerPhone
+  currencyCode
+  currencyName
+  collectionCentre
+  accounts {
+    bank
+    accountName
+    accountNumber
+    swiftCode
+  }
+`;
 
 /** The bills on one of the signed-in person's applications; another person's gives none. */
 export const MY_APPLICATION_BILLS = gql`
   query myApplicationBills($processUid: String) {
     myApplicationBills(processUid: $processUid) {
-      uid
-      billNumber
-      controlNumber
-      stepName
-      description
-      amount
-      currency
-      raisedAt
-      expiresAt
-      status
-      items {
-        name
-        quantity
-        unitAmount
-        amount
-      }
+      ${APPLICATION_BILL_FIELDS}
     }
   }
 `;
