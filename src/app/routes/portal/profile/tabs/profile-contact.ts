@@ -214,11 +214,15 @@ export class ProfileContact {
       await this.load('COUNTRY');
       return;
     }
-    await this.load('REGION');
-    if (p?.regionUid) await this.load('DISTRICT', p.regionUid);
-    if (p?.districtUid) await this.load('COUNCIL', p.districtUid);
-    if (p?.councilUid) await this.load('WARD', p.councilUid);
-    if (p?.wardUid) await this.load('STREET', p.wardUid);
+    // Each list needs only the parent already on the profile, not the list
+    // above it, so they load together rather than one after another.
+    await Promise.all([
+      this.load('REGION'),
+      p?.regionUid ? this.load('DISTRICT', p.regionUid) : null,
+      p?.districtUid ? this.load('COUNCIL', p.districtUid) : null,
+      p?.councilUid ? this.load('WARD', p.councilUid) : null,
+      p?.wardUid ? this.load('STREET', p.wardUid) : null,
+    ]);
   }
 
   private async load(level: LocationLevel, parentUid?: string): Promise<void> {
