@@ -1372,7 +1372,7 @@ export class DataGridComponent
     const fileName = this.getExportedFileName(size, exportItems.length);
 
     if (exportType === 'pdf') {
-      this.filesService.exportListToPDF(exportItems, exportTitle, fileName);
+      await this.filesService.exportListToPDF(exportItems, exportTitle, fileName);
     } else if (this.hasMergedCells || true) {
       await this.filesService.exportGridExcel({
         data: this.displayedData.map((item, index) => withRowIndex(item, index)),

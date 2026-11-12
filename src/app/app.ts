@@ -1,13 +1,9 @@
 import { Component, OnInit, AfterViewInit, inject, OnDestroy, HostListener } from '@angular/core';
 import { PreloaderService } from '@core';
 import { NavigationEnd, NavigationStart, Router, RouterOutlet } from '@angular/router';
-import { MatIconRegistry } from '@angular/material/icon';
-import { DomSanitizer } from '@angular/platform-browser';
 import { valueIncludes } from '@core/helpers';
 import { KEY_BOARD_EVENT$ } from '@core/settings/app-shortcuts';
 import { LocalStorageService, LocalStorageEnum } from '@core/settings/local-storage.service';
-import { SvgIcons } from '@shared/components/icon/svg-icons.constants';
-import { SVG_ICONS } from '@shared/components/icon/tag-icons.constants';
 import { getLastIdFromUrl } from '@shared/components/view-component/view.helpers';
 import { Subscription, filter, pairwise } from 'rxjs';
 import { ViewService } from '@shared/services/view.service';

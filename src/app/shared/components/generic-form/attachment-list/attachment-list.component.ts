@@ -17,10 +17,7 @@ import { MergeClassesPipe } from '../../details/util/class-name/merge-classes.pi
 import { MatButtonModule } from '@angular/material/button';
 import { ViewService } from '@shared/services/view.service';
 import { FetchService } from '@shared/fetch/fetch.service';
-import {
-  AttachmentParameter,
-  ViewAttachmentComponent,
-} from '@shared/components/view-attachment/view-attachment.component';
+import type { AttachmentParameter } from '@shared/components/view-attachment/view-attachment.component';
 import {
   DELETE_ATTACHMENT,
   LIST_ATTACHMENTS_BY_SOURCE_ID,
@@ -230,7 +227,11 @@ export class AttachmentListComponent implements OnInit {
     this.cdr.markForCheck();
   }
 
-  viewAttachment(attachmentDto: any): void {
+  async viewAttachment(attachmentDto: any): Promise<void> {
+    // Loaded on demand: the viewer brings the PDF viewer library with it.
+    const { ViewAttachmentComponent } = await import(
+      '@shared/components/view-attachment/view-attachment.component'
+    );
     this.vs.openDialog({
       component: ViewAttachmentComponent,
       width: '90%',

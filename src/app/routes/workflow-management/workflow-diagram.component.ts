@@ -9,9 +9,33 @@ import {
   viewChild,
 } from '@angular/core';
 import { gql } from '@apollo/client/core';
-import mermaid from 'mermaid';
+import type { Mermaid } from 'mermaid';
 
 import { FetchService } from '@shared/fetch/fetch.service';
+
+let mermaidLoad: Promise<Mermaid> | undefined;
+
+/**
+ * mermaid, loaded and initialised once, on the first diagram drawn.
+ *
+ * It is a large library that only this screen uses, so it is not part of the
+ * startup bundle. No palette here on purpose: colours come from the
+ * application's own `--mat-sys-*` theme tokens, read at render time (see
+ * {@link systemPalette}).
+ *
+ * securityLevel is set here rather than per diagram: mermaid ignores it in a
+ * per-diagram init directive, and 'loose' is what lets a node label carry <br/>
+ * for a line break.
+ */
+function loadMermaid(): Promise<Mermaid> {
+  mermaidLoad ??= import('mermaid').then(({ default: mermaid }) => {
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'loose', theme: 'base' });
+    return mermaid;
+  });
+  // A failed download is retried on the next draw rather than remembered.
+  mermaidLoad.catch(() => (mermaidLoad = undefined));
+  return mermaidLoad;
+}
 
 /**
  * A route drawn as a graph — the steps of one workflow and the edges between
@@ -154,6 +178,7 @@ export class WorkflowDiagramComponent {
 
     try {
       // Mermaid keys its internal state by id, so a redraw needs a fresh one.
+      const mermaid = await loadMermaid();
       const { svg } = await mermaid.render(`workflow-${Date.now()}`, definition);
       host.innerHTML = svg;
     } catch {

@@ -1,11 +1,10 @@
 import { DatePipe } from '@angular/common';
 import { Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { Column, Workbook } from 'exceljs';
+import type { Column } from 'exceljs';
 import { saveAs } from 'file-saver';
 
-import { jsPDF } from 'jspdf';
-import autoTable, { UserOptions } from 'jspdf-autotable';
+import type { UserOptions } from 'jspdf-autotable';
 import { getPathValue, inParensAfter } from '../details/util/field/fields.helper';
 import {
   applyBodyMerges,
@@ -60,6 +59,15 @@ interface ExportGridExcelOptions {
  */
 const PRIMARY_ARGB = '14487a';
 const PRIMARY_RGB: [number, number, number] = [20, 72, 122];
+
+/**
+ * exceljs and jspdf are loaded when a file is actually exported or read, not
+ * with this service. Every grid and form injects it, so static imports put
+ * well over a megabyte of spreadsheet and PDF code on the first screen of every
+ * user, including the login page.
+ */
+const loadExcel = () => import('exceljs');
+const loadPdf = () => Promise.all([import('jspdf'), import('jspdf-autotable')]);
 
 export interface ExcelColumn {
   key?: string;
@@ -133,6 +141,7 @@ export class FilesService {
     undefinedValue = '',
     title,
   }: ExportGridExcelOptions) {
+    const { Workbook } = await loadExcel();
     const workbook = new Workbook();
     const worksheet = workbook.addWorksheet(sheetName);
 
@@ -225,6 +234,7 @@ export class FilesService {
   }
 
   async exportExcel(data: any[], columns: Column[], fileName = 'Report', sheetName = 'data') {
+    const { Workbook } = await loadExcel();
     const workbook = new Workbook();
     const worksheet = workbook.addWorksheet(sheetName);
     worksheet.columns = columns;
@@ -296,11 +306,11 @@ export class FilesService {
       return Promise.resolve([]);
     }
 
-    const workbook = new Workbook();
     const arryBuffer = new Response(file).arrayBuffer();
     let buffer: any[] = [];
 
-    return arryBuffer.then(function (data) {
+    return Promise.all([loadExcel(), arryBuffer]).then(function ([{ Workbook }, data]) {
+      const workbook = new Workbook();
       return workbook.xlsx.load(data).then(async function () {
         buffer = [];
         let indexMap: any = undefined;
@@ -400,13 +410,14 @@ export class FilesService {
     });
   }
 
-  exportListToPDF(
+  async exportListToPDF(
     list: any[],
     title = 'My Data Export',
     fileName = 'export',
     paperOptions?: PaperOptions,
     tableOptions?: UserOptions,
   ) {
+    const [{ jsPDF }, { default: autoTable }] = await loadPdf();
     const doc = new jsPDF(
       paperOptions?.orientation ?? 'portrait',
       paperOptions?.unit ?? 'pt',

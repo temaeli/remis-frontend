@@ -5,8 +5,7 @@ import { ActionButton } from '@shared/components/action-buttons/action-buttons.i
 import { BaseComponent } from '@shared/components/base-componet/base-component';
 import { CommonModule } from '@angular/common';
 import { ActionButtonsComponent } from '@shared/components/action-buttons/action-buttons.component';
-import { FormComponent } from '@shared/components/generic-form/form.component';
-import { FormParameters } from '@shared/components/generic-form/form.interface';
+import type { FormParameters } from '@shared/components/generic-form/form.interface';
 import { FieldType } from '@shared/components/generic-form/field.interface';
 import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
 import { AuthService } from 'app/routes/auth';
@@ -97,7 +96,7 @@ export class UserButton extends BaseComponent implements OnInit {
     this.auth.logout().subscribe();
   }
 
-  changePassword() {
+  async changePassword() {
     const user = this.auth.user$.value;
     const formParameter: FormParameters = {
       title: 'Change Password',
@@ -175,6 +174,9 @@ export class UserButton extends BaseComponent implements OnInit {
       },
     };
 
+    // Loaded on demand: this button is in every page header, and the generic
+    // form (with the grid and field components it brings) is only needed here.
+    const { FormComponent } = await import('@shared/components/generic-form/form.component');
     this.vs?.openModal(FormComponent, formParameter, '96%');
   }
 }

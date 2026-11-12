@@ -10,7 +10,7 @@ import { MatDateFormats } from '@angular/material/core';
 import { MatIconRegistry } from '@angular/material/icon';
 import { DomSanitizer } from '@angular/platform-browser';
 import { SvgIcons } from '@shared/components/icon/svg-icons.constants';
-import { SVG_ICONS } from '@shared/components/icon/tag-icons.constants';
+import { loadSvgIcons } from '@shared/components/icon/svg-icon-set';
 
 /**
  * Global configuration for Angular Material Cards (`MatCard`).
@@ -51,7 +51,7 @@ export const CUSTOM_DATE_FORMATS: MatDateFormats = {
  * 
  * @internal Executed via `provideAppInitializer` during application bootstrap.
  */
-function configureIcons(): void {
+async function configureIcons(): Promise<void> {
   const registry = inject(MatIconRegistry);
   const sanitizer = inject(DomSanitizer);
   const baseIconPath = '/images/svg/';
@@ -64,8 +64,11 @@ function configureIcons(): void {
     );
   });
 
-  // Register raw inline SVG HTML strings
-  SVG_ICONS.forEach((icon) => {
+  // Register raw inline SVG HTML strings. The set is its own chunk (see
+  // svg-icon-set.ts); awaiting it here keeps first render until every icon is
+  // registered, while it downloads in parallel with the other startup requests.
+  const inlineIcons = await loadSvgIcons();
+  inlineIcons.forEach((icon) => {
     registry.addSvgIconLiteral(
       icon.name,
       sanitizer.bypassSecurityTrustHtml(icon.tag)

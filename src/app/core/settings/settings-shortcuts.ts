@@ -1,11 +1,13 @@
-import { IconsViewerComponent } from '@shared/components/icon/icons-viewer.component';
 import { SYSTEM_SHORTCUTS } from './app-shortcuts';
-import { DetailsComponent } from '@shared/components/details/details.component';
-import { DetailsParameter } from '@shared/components/details/details.interface';
-import { SettingsService } from './settings.service';
+import type { DetailsParameter } from '@shared/components/details/details.interface';
+import type { SettingsService } from './settings.service';
 import { inHtml } from '@shared/components/view-component/view.helpers';
 
-export const viewIcons = (st: SettingsService) => {
+// The dialogs below are imported on demand. A static import here put the details
+// component, and through it the data grid, exceljs, jspdf and the PDF viewer, in
+// the startup bundle of every page, only to serve two keyboard shortcuts.
+export const viewIcons = async (st: SettingsService) => {
+  const { IconsViewerComponent } = await import('@shared/components/icon/icons-viewer.component');
   st.vs.openModal(IconsViewerComponent, null, '90%');
 };
 
@@ -13,7 +15,7 @@ export const toggleDarkMode = (st: SettingsService) => {
   st.setSettings({ theme: st.settings$.value.theme === 'dark' ? 'light' : 'dark' });
 };
 
-export const showShortCuts = (st: SettingsService) => {
+export const showShortCuts = async (st: SettingsService) => {
   let shortcutsByType = [];
   const keys = Object.keys(SYSTEM_SHORTCUTS);
   const shortcuts = Object.values(SYSTEM_SHORTCUTS).map((s, i) => ({ ...s, key: keys[i] }));
@@ -38,5 +40,6 @@ export const showShortCuts = (st: SettingsService) => {
     stringArrayIndexClass: 'ps-2 faded', // avoid stylized index listing the
   };
 
+  const { DetailsComponent } = await import('@shared/components/details/details.component');
   return st.vs.openModal(DetailsComponent, data, '70%');
 };
