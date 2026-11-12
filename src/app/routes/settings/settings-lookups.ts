@@ -53,6 +53,7 @@ import { billSettingPeoplePanel, personBillSettingsPanel } from './bill-setting-
 import { billSettingFinancialYearsPanel } from './bill-setting-financial-years';
 import { billSettingIdentityTypesPanel } from './bill-setting-identity-types';
 import { runRenewalsForNewNumberBtn, runRenewalsForReuseBtn } from './renewal-run';
+import { napaSyncBtn } from './napa-sync';
 import {
   raiseQuantityBillForNewNumberBtn,
   raiseQuantityBillForReuseBtn,
@@ -4479,6 +4480,8 @@ export const REGION = defineLookup({
   extraContents: (comp, record) => [
     lookupChildPanel(comp, () => DISTRICT, DISTRICTS_BY_REGION, { regionUid: record?.id }),
   ],
+  // Fills every level, region to street, from the NAPA address system.
+  listActions: (comp) => [napaSyncBtn(comp)],
 });
 
 export const DISTRICT = defineLookup({
