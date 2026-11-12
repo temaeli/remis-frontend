@@ -59,15 +59,25 @@ import {
                 <div class="mt-4 rounded-md border border-gray-200">
                   <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-4 py-2">
                     <h3 class="text-sm font-semibold text-gray-900">Bill for this step</h3>
-                    @if (d.stepBilled) {
+                    @if (d.stepPaid) {
                       <span class="text-sm font-medium text-success">
+                        Paid{{ stepBill()?.billNumber ? ': ' + stepBill()?.billNumber : '' }}
+                        {{ stepBill()?.controlNumber ? '· Control No. ' + stepBill()?.controlNumber : '' }}
+                      </span>
+                    } @else if (d.stepBilled) {
+                      <span class="text-sm font-medium text-amber-700">
                         Generated{{ stepBill()?.billNumber ? ': ' + stepBill()?.billNumber : '' }}
-                        · {{ stepBill()?.controlNumber ? 'Control No. ' + stepBill()?.controlNumber : 'waiting for GePG control number' }}
+                        · {{ stepBill()?.controlNumber ? 'Control No. ' + stepBill()?.controlNumber + ' · waiting for payment' : 'waiting for GePG control number' }}
                       </span>
                     } @else {
                       <span class="text-sm font-medium text-amber-700">Not generated yet</span>
                     }
                   </div>
+                  @if (d.stepBilled && !d.stepPaid) {
+                    <p class="m-0 border-b border-gray-200 px-4 py-2 text-sm text-gray-700" role="status">
+                      The application stays at this step until the bill is paid. Forward appears once it is.
+                    </p>
+                  }
                   <div class="overflow-x-auto px-4 py-2">
                     <table class="w-full text-sm">
                       <caption class="sr-only">What this step bills the applicant</caption>
@@ -109,7 +119,13 @@ import {
               @if (d.mine) {
                 @if (d.stepCharges.length && !d.stepBilled && d.actions.includes('SUBMIT')) {
                   <p class="mt-3 text-sm text-gray-600">
-                    Check the house and the bill above, generate the bill, then forward the application.
+                    Check the house and the bill above and generate the bill. Once it is paid, forward the application.
+                  </p>
+                }
+                @if (d.stepCharges.length && !d.stepBilled && !d.actions.includes('SUBMIT')) {
+                  <p class="mt-3 text-sm text-amber-700">
+                    This step bills the applicant but offers no Submit to generate the bill, so the application
+                    cannot move on. Add Submit to the step in Workflow Management.
                   </p>
                 }
                 @if (d.actions.length) {

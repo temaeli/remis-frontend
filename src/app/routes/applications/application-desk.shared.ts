@@ -24,6 +24,8 @@ export interface DeskApplication {
   stepCharges: DeskStepCharge[];
   /** True once the current step has billed this application. */
   stepBilled: boolean;
+  /** True once every bill the current step raised is paid; until then it does not move on. */
+  stepPaid: boolean;
   /** The document types the current step requires. */
   requiredDocuments: string[];
   /** Required types with no document yet; forwarding waits for them. */
@@ -44,6 +46,10 @@ export interface DeskDocument {
   stepName?: string | null;
   /** True until the step it was uploaded at is acted on. */
   pending: boolean;
+  /** One of the applicant's own documents, from their profile (a NIDA, say). */
+  fromProfile: boolean;
+  /** On the application; a profile document goes on it when a step that requires it is acted on. */
+  onCase: boolean;
 }
 
 /** The document kinds the database knows (remis_core_schema.attachment_types). */
@@ -145,6 +151,7 @@ const DESK_FIELDS = `
     validDays
   }
   stepBilled
+  stepPaid
   requiredDocuments
   missingDocuments
   documents {
@@ -156,6 +163,25 @@ const DESK_FIELDS = `
     uploadedBy
     stepName
     pending
+    fromProfile
+    onCase
+  }
+`;
+
+/**
+ * Adds a document from a file already in the attachment store — the shared
+ * upload field puts it there as soon as it is chosen, as on the profile.
+ */
+export const ADD_APPLICATION_DOCUMENT = gql`
+  mutation addApplicationDocument(
+    $processUid: String
+    $attachmentType: AttachmentType
+    $title: String
+    $url: String
+  ) {
+    addApplicationDocument(processUid: $processUid, attachmentType: $attachmentType, title: $title, url: $url) {
+      ${responseGqlFields('uid')}
+    }
   }
 `;
 
@@ -187,8 +213,8 @@ export const REMOVE_APPLICATION_DOCUMENT = gql`
 `;
 
 export const DESK_APPLICATION_DOCUMENT = gql`
-  query deskApplicationDocument($attachmentUid: String) {
-    deskApplicationDocument(attachmentUid: $attachmentUid) {
+  query deskApplicationDocument($attachmentUid: String, $processUid: String) {
+    deskApplicationDocument(attachmentUid: $attachmentUid, processUid: $processUid) {
       name
       mediaType
       data
