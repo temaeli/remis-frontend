@@ -2,6 +2,7 @@ import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
 import {
   BehaviorSubject,
   Observable,
+  forkJoin,
   Subscription,
   lastValueFrom,
   merge,
@@ -133,8 +134,13 @@ export class AuthService implements OnDestroy {
       return of(currentUser);
     }
 
-    return this.http.get(this.backendUrl + '/user').pipe(
-      map((response: any) => {
+    // The user and their roles are asked for together: neither request needs the
+    // other's answer, and both stand between a page load and the first screen.
+    return forkJoin({
+      response: this.http.get(this.backendUrl + '/user'),
+      roles: this.fetchAndStoreRoles(),
+    }).pipe(
+      map(({ response, roles }: { response: any; roles: string[] }) => {
         const permissions =
           response?.authorities?.map((obj: any) =>
             typeof obj === 'string' ? obj : obj.authority,
@@ -142,9 +148,9 @@ export class AuthService implements OnDestroy {
         const attrs = response?.attributes ?? {};
         const user: any = { ...attrs, permissions, ...this.mapUser(response) };
         this.setPermissions(user);
+        user.roles = roles;
         return user;
       }),
-      switchMap((user) => this.fetchAndStoreRoles(user).pipe(map(() => user))),
       tap((user) => {
         this.user$.next(user);
         this.userSignal.set(user);
@@ -152,18 +158,18 @@ export class AuthService implements OnDestroy {
     );
   }
 
-  private fetchAndStoreRoles(user: any): Observable<void> {
+  private fetchAndStoreRoles(): Observable<string[]> {
     const query = `query { myProfile { rolesList { role { name } } } }`;
     return this.http.post<any>(this.backendUrl + '/graphql', { query }).pipe(
       map((res) => {
         const roles: string[] =
           res?.data?.myProfile?.rolesList?.map((r: any) => r?.role?.name).filter(Boolean) ?? [];
         this.storage.set('roles', roles);
-        user.roles = roles;
+        return roles;
       }),
       catchError(() => {
         this.storage.set('roles', []);
-        return of(void 0);
+        return of([] as string[]);
       }),
     );
   }
