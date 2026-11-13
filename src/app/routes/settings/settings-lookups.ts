@@ -2037,6 +2037,50 @@ export const CURRENCY = defineLookup({
   ],
 });
 
+/**
+ * Switches an exchange rate on or off; the backend turns "active" and "in use"
+ * together, as the table requires. One rate per currency may be on, so it
+ * refuses to switch one on while another of that currency is on, and says which.
+ */
+const PATCH_EXCHANGE_RATE_ACTIVE = gql`
+  mutation patchExchangeRateActive($uid: String, $active: Boolean) {
+    patchExchangeRateActive(uid: $uid, active: $active) {
+      ${responseGqlFields(`
+    id
+    name
+    active
+    inUse
+  `)}
+    }
+  }
+`;
+
+/** Switch this rate on, or off; only the one that applies is shown per row. */
+const exchangeRateActiveBtn = (comp: BaseComponent, active: boolean): ActionButton => ({
+  icon: active ? 'check_circle' : 'block',
+  label: active ? 'Set Active' : 'Set Inactive',
+  permissions: ['ROLE_CREATE_EXCHANGE_RATE', 'ROLE_UPDATE_EXCHANGE_RATE'],
+  showFunction: (data: any) => !!data?.id && !!data?.active !== active,
+  confirmDataMapper: (data?: any) => ({
+    title: active ? 'Set Active' : 'Set Inactive',
+    message: active
+      ? `Switch ${data?.name ?? 'this exchange rate'} on? Only one rate per currency can be ` +
+        'active, so switch the current one off first if it still is.'
+      : `Switch ${data?.name ?? 'this exchange rate'} off? Bills already raised keep it, but bill ` +
+        'settings that use it cannot be saved until they are given a rate that is on.',
+    confirmText: active ? 'Set Active' : 'Set Inactive',
+  }),
+  click: async (data?: any) => {
+    await comp.fs.fetch({
+      mutation: PATCH_EXCHANGE_RATE_ACTIVE,
+      notify: true,
+      loadingOn: 'content',
+      variables: { uid: data?.id, active },
+      successFn: () => EXCHANGE_RATE.changed$.next(data),
+    });
+  },
+});
+
 export const EXCHANGE_RATE = defineLookup({
   slug: 'exchange-rates',
   entity: 'ExchangeRate',
@@ -2055,8 +2099,8 @@ export const EXCHANGE_RATE = defineLookup({
     ${lookupRefGqlFields}
   }
 `,
-  // A rate holds from its start to its deadline, and no two rates' periods may
-  // overlap -- whatever their currency, as the table's constraints are written.
+  // A rate holds from its start to its deadline, and no two rates of one
+  // currency may have overlapping periods.
   extraFields: [
     {
       key: 'currencyUid',
@@ -2080,7 +2124,7 @@ export const EXCHANGE_RATE = defineLookup({
     {
       key: 'deadline',
       label: 'Deadline',
-      hint: 'Not before it starts. No two rates may cover the same moment',
+      hint: 'Not before it starts. No two rates of one currency may cover the same moment',
       type: FieldType.dateTime,
       validations: [VALIDATOR_REQUIRED],
     },
@@ -2101,6 +2145,8 @@ export const EXCHANGE_RATE = defineLookup({
     { field: 'inUse', header: 'In Use', valueFn: (row) => (row?.inUse ? 'Yes' : 'No') },
   ],
   toModel: (data) => ({ currencyUid: data?.currency?.id }),
+  // One rate per currency is on: switch the current one off, then the next on.
+  rowActions: (comp) => [exchangeRateActiveBtn(comp, true), exchangeRateActiveBtn(comp, false)],
 });
 
 /**
