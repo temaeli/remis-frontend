@@ -2038,9 +2038,10 @@ export const CURRENCY = defineLookup({
 });
 
 /**
- * Switches an exchange rate on or off; the backend turns "active" and "in use"
- * together, as the table requires. One rate per currency may be on, so it
- * refuses to switch one on while another of that currency is on, and says which.
+ * Switches an exchange rate on or off; the backend turns "active", "in use" and
+ * "deleted" together, as the table requires, so a rate switched off drops out of
+ * the list. One rate per currency may be on, so it refuses to switch one on
+ * while another of that currency is on, and says which.
  */
 const PATCH_EXCHANGE_RATE_ACTIVE = gql`
   mutation patchExchangeRateActive($uid: String, $active: Boolean) {
@@ -2066,8 +2067,9 @@ const exchangeRateActiveBtn = (comp: BaseComponent, active: boolean): ActionButt
     message: active
       ? `Switch ${data?.name ?? 'this exchange rate'} on? Only one rate per currency can be ` +
         'active, so switch the current one off first if it still is.'
-      : `Switch ${data?.name ?? 'this exchange rate'} off? Bills already raised keep it, but bill ` +
-        'settings that use it cannot be saved until they are given a rate that is on.',
+      : `Switch ${data?.name ?? 'this exchange rate'} off? The database deletes a rate that is ` +
+        'switched off, so it leaves this list. Bills already raised keep it, but bill settings ' +
+        'that use it cannot be saved until they are given a rate that is on.',
     confirmText: active ? 'Set Active' : 'Set Inactive',
   }),
   click: async (data?: any) => {
