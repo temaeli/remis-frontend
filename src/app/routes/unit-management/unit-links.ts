@@ -144,6 +144,43 @@ const ALL_FINDING = gql`
   }
 `;
 
+const ALL_RECOMMENDATION = gql`
+  query allRecommendations {
+    allRecommendations {
+      id
+      name
+    }
+  }
+`;
+
+const ALL_REPORT = gql`
+  query allReports {
+    allReports {
+      id
+      name
+    }
+  }
+`;
+
+/** The documents register (`remis_core_schema.attachments`), which inspections file documents from. */
+const ALL_CORE_ATTACHMENT = gql`
+  query allCoreAttachments {
+    allCoreAttachments {
+      id
+      name
+    }
+  }
+`;
+
+const ALL_TIMELINE = gql`
+  query allTimelines {
+    allTimelines {
+      id
+      name
+    }
+  }
+`;
+
 const ALL_OBSERVATION = gql`
   query allObservations {
     allObservations {
@@ -1754,6 +1791,35 @@ const LINKS_BY_RECORD: Record<string, EntityLinkConfig[]> = {
       optionsQuery: ALL_INSPECTION,
     },
   ],
+  // The inspections that make a recommendation, and that a report covers.
+  Recommendation: [
+    {
+      entity: 'InspectionRecommendation',
+      byOwnerQuery: 'inspectionRecommendationsByRecommendation',
+      ownerArg: 'recommendationUid',
+      targetArg: 'inspectionUid',
+      field: 'inspection',
+      label: 'Inspection',
+      pluralLabel: 'Inspections',
+      icon: 'assignment_turned_in',
+      permission: 'INSPECTION_RECOMMENDATION',
+      optionsQuery: ALL_INSPECTION,
+    },
+  ],
+  Report: [
+    {
+      entity: 'InspectionReport',
+      byOwnerQuery: 'inspectionReportsByReport',
+      ownerArg: 'reportUid',
+      targetArg: 'inspectionUid',
+      field: 'inspection',
+      label: 'Inspection',
+      pluralLabel: 'Inspections',
+      icon: 'assignment_turned_in',
+      permission: 'INSPECTION_REPORT',
+      optionsQuery: ALL_INSPECTION,
+    },
+  ],
   Finding: [
     {
       entity: 'InspectionFinding',
@@ -2658,6 +2724,94 @@ const LINKS_BY_RECORD: Record<string, EntityLinkConfig[]> = {
       icon: 'verified_user',
       permission: 'INSPECTION_JUDGMENT',
       optionsQuery: ALL_JUDGMENT,
+    },
+    // What it recommends, the reports on it, and the documents filed against it
+    // (inspections_recommendations, inspections_reports, inspections_attachments).
+    {
+      entity: 'InspectionRecommendation',
+      byOwnerQuery: 'inspectionRecommendationsByInspection',
+      ownerArg: 'inspectionUid',
+      targetArg: 'recommendationUid',
+      field: 'recommendation',
+      label: 'Recommendation',
+      pluralLabel: 'Recommendations',
+      icon: 'lightbulb',
+      permission: 'INSPECTION_RECOMMENDATION',
+      optionsQuery: ALL_RECOMMENDATION,
+    },
+    {
+      entity: 'InspectionReport',
+      byOwnerQuery: 'inspectionReportsByInspection',
+      ownerArg: 'inspectionUid',
+      targetArg: 'reportUid',
+      field: 'report',
+      label: 'Report',
+      pluralLabel: 'Reports',
+      icon: 'description',
+      permission: 'INSPECTION_REPORT',
+      optionsQuery: ALL_REPORT,
+    },
+    {
+      entity: 'InspectionAttachment',
+      byOwnerQuery: 'inspectionAttachmentsByInspection',
+      ownerArg: 'inspectionUid',
+      targetArg: 'attachmentUid',
+      field: 'attachment',
+      label: 'Document',
+      pluralLabel: 'Documents',
+      icon: 'attach_file',
+      permission: 'INSPECTION_ATTACHMENT',
+      optionsQuery: ALL_CORE_ATTACHMENT,
+    },
+    // When and where it happens, who to call and why (inspections_timelines).
+    // The pair is UNIQUE, so linking a timeline again updates the three.
+    {
+      entity: 'InspectionTimeline',
+      byOwnerQuery: 'inspectionTimelinesByInspection',
+      ownerArg: 'inspectionUid',
+      targetArg: 'timelineUid',
+      field: 'timeline',
+      label: 'Timeline',
+      pluralLabel: 'Timelines',
+      icon: 'schedule',
+      permission: 'INSPECTION_TIMELINE',
+      optionsQuery: ALL_TIMELINE,
+      columns: ['index', 'timeline.name as Timeline', 'place as Place', 'contact as Contact', 'reason as Reason', 'actions'],
+      extraFields: [
+        {
+          arg: 'place',
+          rowField: 'place',
+          field: {
+            label: 'Place',
+            type: FieldType.input,
+            validations: [VALIDATOR_REQUIRED],
+            class: 'col-span-full',
+          },
+        },
+        {
+          arg: 'contact',
+          rowField: 'contact',
+          // numeric(52,0) on the backend, so not a String variable.
+          gqlType: 'BigDecimal',
+          field: {
+            label: 'Contact',
+            hint: 'Phone number in full, starting 255 — e.g. 255712345678',
+            type: FieldType.number,
+            validations: [VALIDATOR_REQUIRED],
+            class: 'col-span-full',
+          },
+        },
+        {
+          arg: 'reason',
+          rowField: 'reason',
+          field: {
+            label: 'Reason',
+            type: FieldType.textarea,
+            validations: [VALIDATOR_REQUIRED],
+            class: 'col-span-full',
+          },
+        },
+      ],
     },
     {
       entity: 'UnitInspection',

@@ -19,6 +19,7 @@ import {
   DEFAULT_CHECKLIST_TYPE,
 } from '@routes/settings/checklist-types';
 import { PRIORITY_OPTIONS, priorityLabel } from '@routes/project-management/priorities';
+import { inspectionStatusesPanel } from './inspection-statuses';
 
 /** Declared here rather than imported, as below: subcategories sit in settings. */
 const ALL_SUBCATEGORIES = gql`
@@ -385,8 +386,11 @@ export const INSPECTION = defineLookup({
     priority: data?.priority ?? 'HIGHEST',
   }),
   // The officers on it, then the join read from this side — which units this
-  // record applies to.
-  extraContents: (comp, record) => recordLinkPanels(comp, 'Inspection', record?.id),
+  // record applies to — then its status history (inspections_statuses).
+  extraContents: (comp, record) => [
+    ...recordLinkPanels(comp, 'Inspection', record?.id),
+    inspectionStatusesPanel(comp, record?.id),
+  ],
 });
 
 export const LEASE = defineLookup({

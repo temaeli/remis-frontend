@@ -3068,6 +3068,80 @@ export const FINDING = defineLookup({
   extraContents: (comp, record) => recordLinkPanels(comp, 'Finding', record?.id),
 });
 
+/** What an inspection recommends (`recommendations`): the shared columns alone. */
+export const RECOMMENDATION = defineLookup({
+  slug: 'recommendations',
+  entity: 'Recommendation',
+  entityPlural: 'Recommendations',
+  permission: 'RECOMMENDATION',
+  label: 'Recommendation',
+  pluralLabel: 'Recommendations',
+  subtitle: 'What an inspection recommends',
+  icon: 'lightbulb',
+  extraContents: (comp, record) => recordLinkPanels(comp, 'Recommendation', record?.id),
+});
+
+/**
+ * A report (`reports`): a version, and what it found, sums up, concludes and
+ * recommends. Each of those four is UNIQUE on its own, and none may contain
+ * ' " \ & < or > — the backend says so before the database does.
+ */
+export const REPORT = defineLookup({
+  slug: 'reports',
+  entity: 'Report',
+  entityPlural: 'Reports',
+  permission: 'REPORT',
+  label: 'Report',
+  pluralLabel: 'Reports',
+  subtitle: 'Reports written on inspections',
+  icon: 'description',
+  extraGqlFields: `
+  version
+  result
+  summary
+  conclusion
+  recommendation
+`,
+  extraFields: [
+    {
+      key: 'version',
+      label: 'Version',
+      hint: '1.0 when left out',
+      type: FieldType.number,
+    },
+    {
+      key: 'result',
+      label: 'Result',
+      type: FieldType.textarea,
+      validations: [VALIDATOR_REQUIRED],
+      class: 'col-span-full',
+    },
+    {
+      key: 'summary',
+      label: 'Summary',
+      type: FieldType.textarea,
+      validations: [VALIDATOR_REQUIRED],
+      class: 'col-span-full',
+    },
+    {
+      key: 'conclusion',
+      label: 'Conclusion',
+      type: FieldType.textarea,
+      validations: [VALIDATOR_REQUIRED],
+      class: 'col-span-full',
+    },
+    {
+      key: 'recommendation',
+      label: 'Recommendation',
+      type: FieldType.textarea,
+      validations: [VALIDATOR_REQUIRED],
+      class: 'col-span-full',
+    },
+  ],
+  extraColumns: [{ field: 'version', header: 'Version' }],
+  extraContents: (comp, record) => recordLinkPanels(comp, 'Report', record?.id),
+});
+
 /**
  * What an inspection noted, under a subcategory (`observations`) — where a
  * finding is what it concluded. Which inspections recorded it is on its page.
@@ -4917,6 +4991,8 @@ export const REFERENCE_LOOKUPS: LookupModule[] = [
   ASSESSMENT,
   JUDGMENT,
   FINDING,
+  RECOMMENDATION,
+  REPORT,
   OBSERVATION,
   // Filed under a subcategory, and accepted by people.
   DECLARATION,
