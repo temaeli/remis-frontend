@@ -44,6 +44,7 @@ export const PARTY_OPTIONS = [
   { value: 'EMPLOYER', label: 'Employer' },
   { value: 'ACCOUNTING_OFFICER', label: 'Accounting Officer' },
   { value: 'HEAD_OF_ENTITY', label: 'Head Of Entity' },
+  { value: 'TEAM_LEADER', label: 'Team Leader' },
 ];
 
 const partyLabel = (party?: string): string =>
