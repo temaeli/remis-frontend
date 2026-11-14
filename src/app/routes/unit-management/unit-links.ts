@@ -5,6 +5,7 @@ import { FieldType } from '@shared/components/generic-form/field.interface';
 import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
 import { ContentParameter } from '@shared/components/view-component/view-interface';
 import { entityLinkPanels, EntityLinkConfig } from '@shared/lookup';
+import { partyColumn, partyField } from '@routes/settings/party-links';
 
 /**
  * What a unit links to, from both ends — the same shape `project-asset.ts` uses
@@ -206,25 +207,14 @@ const ALL_BIO_DATA = gql`
   }
 `;
 
-/** The positions register: what a person can be put on a piece of work as. */
-const ALL_POSITION = gql`
-  query allPositions {
-    allPositions {
-      id
-      name
-    }
-  }
-`;
-
 /**
  * The officers on an inspection or an assessment — `inspections_bio_data` and
  * `assessments_bio_data`, the same panel with different words. The join row
- * names the person and the position they hold; linking someone already there
- * under another position changes their position.
+ * names the person and the party they are to it; linking someone already there
+ * as another party changes their party.
  *
- * The position is a row of `positions`, where it used to be one of twelve
- * fixed roles. Both panels offer the whole register: nothing on a position
- * says whether it is for inspecting or assessing.
+ * The party is a label of the database enum `parties` since the DBA's tables of
+ * 2026-11-14, where it used to be a row of `positions`.
  */
 const officerLink = (
   entity: 'InspectionBioData' | 'AssessmentBioData',
@@ -247,26 +237,8 @@ const officerLink = (
     uid: id
     name
   `,
-  columns: ['index', 'bioData.name as Officer', 'position.name as Position', 'actions'],
-  extraFields: [
-    {
-      arg: 'positionUid',
-      rowField: 'position',
-      rowGqlFields: 'id\nname',
-      field: {
-        label: 'Position',
-        hint: 'Maintained under Reference Data > Positions',
-        type: FieldType.select,
-        optionsVariables: {
-          labelKey: 'name',
-          valueKey: 'id',
-          fetchParameter: { query: ALL_POSITION },
-        },
-        validations: [VALIDATOR_REQUIRED],
-        class: 'col-span-full',
-      },
-    },
-  ],
+  columns: ['index', 'bioData.name as Officer', partyColumn, 'actions'],
+  extraFields: [partyField()],
 });
 
 const ALL_BOOKING = gql`

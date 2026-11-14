@@ -3037,14 +3037,11 @@ export const JUDGMENT = defineLookup({
   pluralLabel: 'Judgments',
   subtitle: 'Judgments, and the day each was given',
   icon: 'scales',
+  // No subcategory: the DBA's judgments table of 2026-11-14 has no subcategories_id.
   extraGqlFields: `
-  subcategory {
-    ${lookupRefGqlFields}
-  }
   judgmentsDay
 `,
   extraFields: [
-    parentSelect('subcategoryUid', 'Subcategory', () => SUBCATEGORY),
     {
       key: 'judgmentsDay',
       label: 'Judgment Day',
@@ -3053,11 +3050,7 @@ export const JUDGMENT = defineLookup({
       validations: [VALIDATOR_REQUIRED],
     },
   ],
-  extraColumns: [
-    { field: 'subcategory', valueFn: (row) => row?.subcategory?.name },
-    { field: 'judgmentsDay', header: 'Judgment Day' },
-  ],
-  toModel: (data) => ({ subcategoryUid: data?.subcategory?.id }),
+  extraColumns: [{ field: 'judgmentsDay', header: 'Judgment Day' }],
   extraContents: (comp, record) => recordLinkPanels(comp, 'Judgment', record?.id),
 });
 
@@ -3070,14 +3063,8 @@ export const FINDING = defineLookup({
   pluralLabel: 'Findings',
   subtitle: 'What an assessment found',
   icon: 'list',
-  extraGqlFields: `
-  subcategory {
-    ${lookupRefGqlFields}
-  }
-`,
-  extraFields: [parentSelect('subcategoryUid', 'Subcategory', () => SUBCATEGORY)],
-  extraColumns: [{ field: 'subcategory', valueFn: (row) => row?.subcategory?.name }],
-  toModel: (data) => ({ subcategoryUid: data?.subcategory?.id }),
+  // The shared columns alone: the DBA's findings table of 2026-11-14 has no
+  // subcategories_id.
   extraContents: (comp, record) => recordLinkPanels(comp, 'Finding', record?.id),
 });
 

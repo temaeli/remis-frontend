@@ -18,6 +18,7 @@ import {
   checklistTypeField,
   DEFAULT_CHECKLIST_TYPE,
 } from '@routes/settings/checklist-types';
+import { PRIORITY_OPTIONS, priorityLabel } from '@routes/project-management/priorities';
 
 /** Declared here rather than imported, as below: subcategories sit in settings. */
 const ALL_SUBCATEGORIES = gql`
@@ -355,6 +356,7 @@ export const INSPECTION = defineLookup({
   extraGqlFields: `
   inspectionDate
   checklistType
+  priority
 `,
   extraFields: [
     {
@@ -364,9 +366,24 @@ export const INSPECTION = defineLookup({
       validations: [VALIDATOR_REQUIRED],
     },
     checklistTypeField(),
+    {
+      key: 'priority',
+      label: 'Priority',
+      hint: 'How urgent the inspection is',
+      type: FieldType.select,
+      options: PRIORITY_OPTIONS,
+    },
   ],
-  extraColumns: [{ field: 'inspectionDate', header: 'Inspection date' }, checklistTypeColumn],
-  toModel: (data) => ({ checklistType: data?.checklistType ?? DEFAULT_CHECKLIST_TYPE }),
+  extraColumns: [
+    { field: 'inspectionDate', header: 'Inspection date' },
+    checklistTypeColumn,
+    { field: 'priority', header: 'Priority', valueFn: (row) => priorityLabel(row?.priority) },
+  ],
+  // `inspections.priorities` defaults to HIGHEST in the database.
+  toModel: (data) => ({
+    checklistType: data?.checklistType ?? DEFAULT_CHECKLIST_TYPE,
+    priority: data?.priority ?? 'HIGHEST',
+  }),
   // The officers on it, then the join read from this side — which units this
   // record applies to.
   extraContents: (comp, record) => recordLinkPanels(comp, 'Inspection', record?.id),
