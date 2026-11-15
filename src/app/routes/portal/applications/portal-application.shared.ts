@@ -232,12 +232,25 @@ const WAITING_ON_APPLICANT = [
   'PARTIALLY_SETTLED',
 ];
 
-/** Green when done, red when refused, amber while waiting on the applicant, blue otherwise. */
-export const statusClass = (status?: string): string =>
+/** Where an application stands, as the applicant sees it. */
+export type StatusGroup = 'done' | 'refused' | 'waiting' | 'inProgress';
+
+/** Done, refused, waiting on the applicant, or with staff (everything else). */
+export const statusGroup = (status?: string): StatusGroup =>
   DONE.includes(status ?? '')
-    ? 'text-success'
+    ? 'done'
     : REFUSED.includes(status ?? '')
-      ? 'text-danger'
+      ? 'refused'
       : WAITING_ON_APPLICANT.includes(status ?? '')
-        ? 'text-amber-600'
-        : 'text-blue-600';
+        ? 'waiting'
+        : 'inProgress';
+
+const STATUS_CLASSES: Record<StatusGroup, string> = {
+  done: 'text-success',
+  refused: 'text-danger',
+  waiting: 'text-amber-600',
+  inProgress: 'text-blue-600',
+};
+
+/** Green when done, red when refused, amber while waiting on the applicant, blue otherwise. */
+export const statusClass = (status?: string): string => STATUS_CLASSES[statusGroup(status)];
