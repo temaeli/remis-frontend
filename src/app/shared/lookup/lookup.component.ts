@@ -62,6 +62,7 @@ export class LookupComponent extends BaseComponent implements OnInit {
     this.record = response?.data ?? response;
 
     this.contents = [
+      ...(this.lookup.leadContents?.(this, this.record) ?? []),
       {
         type: 'details',
         name: `${this.lookup.label} Details`,

@@ -113,6 +113,13 @@ export interface EntityLinkConfig {
 
   /** Columns the join table carries of its own, asked for alongside the link. */
   extraFields?: EntityLinkField[];
+
+  /**
+   * Replaces the panel's Link button — for a link whose far side is made and
+   * linked by one call of its own, such as a finding written straight onto an
+   * inspection.
+   */
+  headerButtons?: (comp: BaseComponent, ownerUid?: string) => ActionButton[];
 }
 
 /** One line of selection per extra column: a scalar, or a reference and what to read off it. */
@@ -288,7 +295,9 @@ export const entityLinkPanels = (
       icon: config.icon,
       permissions: [`ROLE_VIEW_ALL_${config.permission}`, `ROLE_VIEW_${config.permission}`],
       keyColumns: config.columns ?? defaultColumns(config),
-      headerButtons: [linkBtn(comp, config, documents, ownerUid)],
+      headerButtons: config.headerButtons
+        ? config.headerButtons(comp, ownerUid)
+        : [linkBtn(comp, config, documents, ownerUid)],
       actionButtons: [{ ...MORE_BTN, buttons: [unlinkBtn(comp, config, documents)] }],
       reloadActions$: [entityLink$],
       fetchParameter: { query: documents.byOwner, variables: { [config.ownerArg]: ownerUid } },

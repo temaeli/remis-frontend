@@ -202,6 +202,12 @@ export interface LookupConfig {
   /** Caps the modal's height so a long form scrolls inside it rather than off-screen. */
   modalMaxHeight?: string;
 
+  /**
+   * Panels put before the details block, so the page opens on them — an
+   * inspection's guided Steps, say.
+   */
+  leadContents?: (comp: BaseComponent, record?: Lookup) => ContentParameter[];
+
   /** Panels appended to the detail page, below the details block. */
   extraContents?: (comp: BaseComponent, record?: Lookup) => ContentParameter[];
 
