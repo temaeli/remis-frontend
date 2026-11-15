@@ -2,6 +2,7 @@ import { FieldConfig, FieldType } from '@shared/components/generic-form/field.in
 import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
 import { gql } from '@apollo/client/core';
 
+import { MasterPlanView } from './master-plan-view/master-plan-view';
 import { projectAssetsPanel } from './project-asset';
 import { projectPrioritiesPanel } from './priorities';
 import {
@@ -612,8 +613,20 @@ export const REGISTRY_MASTER_PLAN = defineLookup({
 `,
   extraFields: [numberField('area', 'Area'), ...coordinateFields()],
   extraColumns: ['area'],
-  // The join read from this side — which units this applies to.
-  extraContents: (comp, record) => recordLinkPanels(comp, 'RegistryMasterPlan', record?.id),
+  extraContents: (comp, record) => [
+    // The plan drawn: its units by status, on a map and floor by floor.
+    {
+      type: 'component',
+      name: 'Plan & Units',
+      label: 'Plan & Units',
+      icon: 'map',
+      permissions: ['ROLE_VIEW_ALL_UNIT_MASTER_PLAN', 'ROLE_VIEW_UNIT_MASTER_PLAN'],
+      componentType: MasterPlanView,
+      componentInputs: { masterPlan: record },
+    },
+    // The join read from this side — which units this applies to.
+    ...recordLinkPanels(comp, 'RegistryMasterPlan', record?.id),
+  ],
 });
 
 //  The parent-filtered reads the drill-downs above are built on. Exported so
