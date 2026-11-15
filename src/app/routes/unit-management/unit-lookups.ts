@@ -19,7 +19,15 @@ import {
   DEFAULT_CHECKLIST_TYPE,
 } from '@routes/settings/checklist-types';
 import { PRIORITY_OPTIONS, priorityLabel } from '@routes/project-management/priorities';
-import { inspectionStatusesPanel } from './inspection-statuses';
+import { InspectionSteps } from './inspection/inspection-steps';
+import { inspectionStatusPanels } from './inspection/inspection-status.panel';
+
+/**
+ * An inspection's link panels the guided Steps replace: the Plan step sets the
+ * officers and the timeline, the Inspect step the checklists and the evidence
+ * (documents), and the Report step the report.
+ */
+const STEP_PANELS = ['Officers', 'Checklists', 'Timelines', 'Documents', 'Reports'];
 
 /** Declared here rather than imported, as below: subcategories sit in settings. */
 const ALL_SUBCATEGORIES = gql`
@@ -385,11 +393,29 @@ export const INSPECTION = defineLookup({
     checklistType: data?.checklistType ?? DEFAULT_CHECKLIST_TYPE,
     priority: data?.priority ?? 'HIGHEST',
   }),
-  // The officers on it, then the join read from this side — which units this
-  // record applies to — then its status history (inspections_statuses).
+  // The page opens on the guided Steps (Plan, Inspect, Report, Decision), as
+  // on NEMC-MP: the team, schedule, checklists, evidence, report and status are
+  // written there, not in panels of their own.
+  leadContents: (_comp, record) =>
+    record?.id
+      ? [
+          {
+            type: 'component',
+            name: 'Steps',
+            label: 'Steps',
+            icon: 'checklist',
+            componentType: InspectionSteps,
+            componentInputs: { inspectionUid: record.id },
+          },
+        ]
+      : [],
+  // What the steps do not cover — items, findings and the rest of what it
+  // links to — then the history.
   extraContents: (comp, record) => [
-    ...recordLinkPanels(comp, 'Inspection', record?.id),
-    inspectionStatusesPanel(comp, record?.id),
+    ...recordLinkPanels(comp, 'Inspection', record?.id).filter(
+      (panel) => !STEP_PANELS.includes(panel.name ?? ''),
+    ),
+    ...inspectionStatusPanels(record?.id),
   ],
 });
 

@@ -6,6 +6,8 @@ import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constan
 import { ContentParameter } from '@shared/components/view-component/view-interface';
 import { entityLinkPanels, EntityLinkConfig } from '@shared/lookup';
 import { partyColumn, partyField } from '@routes/settings/party-links';
+import { addFindingBtn } from './inspection/inspection-findings';
+import { addItemBtn } from './inspection/inspection-items';
 
 /**
  * What a unit links to, from both ends — the same shape `project-asset.ts` uses
@@ -2683,11 +2685,13 @@ const LINKS_BY_RECORD: Record<string, EntityLinkConfig[]> = {
       ownerArg: 'inspectionUid',
       targetArg: 'objectsIdUid',
       field: 'objectsId',
-      label: 'Object',
-      pluralLabel: 'Objects',
-      icon: 'institution',
+      // What is inspected (`objectsid`), written and linked in one call.
+      label: 'Item',
+      pluralLabel: 'Items',
+      icon: 'inventory_2',
       permission: 'INSPECTION_OBJECTS_ID',
       optionsQuery: ALL_OBJECT,
+      headerButtons: (comp, inspectionUid) => [addItemBtn(comp, inspectionUid)],
     },
     {
       entity: 'InspectionObservation',
@@ -2712,6 +2716,8 @@ const LINKS_BY_RECORD: Record<string, EntityLinkConfig[]> = {
       icon: 'list',
       permission: 'INSPECTION_FINDING',
       optionsQuery: ALL_FINDING,
+      // Each finding belongs to the inspection that found it: written and linked in one call.
+      headerButtons: (comp, inspectionUid) => [addFindingBtn(comp, inspectionUid)],
     },
     {
       entity: 'InspectionJudgment',
