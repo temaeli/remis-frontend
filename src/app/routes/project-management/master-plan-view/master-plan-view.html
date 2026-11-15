@@ -1,0 +1,195 @@
+<div class="flex flex-col gap-4 py-2">
+  <!-- How many units, in which status -->
+  <section aria-label="Units by status" class="grid gap-2 grid-cols-2 md:grid-cols-4 xl:grid-cols-8">
+    <div class="rounded-lg bg-white p-3 flex flex-col gap-1">
+      <h3 class="text-xs font-semibold uppercase text-gray-600">Units</h3>
+      <p class="text-2xl font-semibold">{{ units().length }}</p>
+      <p class="text-xs text-gray-700">
+        {{ buildings().length }} {{ buildings().length === 1 ? 'building' : 'buildings' }}
+      </p>
+    </div>
+    @for (s of shownStatuses(); track s) {
+      <div class="rounded-lg bg-white p-3 flex flex-col gap-1">
+        <h3 class="text-xs font-semibold uppercase text-gray-600 flex items-center gap-2">
+          <span class="inline-block size-2.5 rounded-sm" [style.background]="style(s).swatch"></span>
+          {{ style(s).label }}
+        </h3>
+        <p class="text-2xl font-semibold">{{ counts()[s] }}</p>
+        <p class="text-xs text-gray-700">{{ share(counts()[s]) }}% of units</p>
+      </div>
+    }
+    <div class="rounded-lg bg-white p-3 flex flex-col gap-1">
+      <h3 class="text-xs font-semibold uppercase text-gray-600">Unit area</h3>
+      <p class="text-2xl font-semibold">{{ unitArea() | number: '1.0-2' }}</p>
+      <p class="text-xs text-gray-700">
+        @if (planArea()) {
+          {{ (unitArea() / planArea()!) * 100 | number: '1.0-1' }}% of plan area {{ planArea() | number: '1.0-2' }}
+        } @else {
+          Plan area not set
+        }
+      </p>
+    </div>
+  </section>
+
+  <!-- Status filter -->
+  <div role="group" aria-label="Show units by status" class="flex flex-wrap items-center gap-2">
+    <button
+      type="button"
+      class="h-9 px-3 rounded-full border text-sm font-medium"
+      [class]="filter() === 'ALL' ? 'bg-primary text-white border-primary' : 'bg-white border-gray-300'"
+      [attr.aria-pressed]="filter() === 'ALL'"
+      (click)="setFilter('ALL')"
+    >
+      All
+    </button>
+    @for (s of shownStatuses(); track s) {
+      <button
+        type="button"
+        class="h-9 px-3 rounded-full border text-sm font-medium inline-flex items-center gap-2"
+        [class]="filter() === s ? 'bg-primary text-white border-primary' : 'bg-white border-gray-300'"
+        [attr.aria-pressed]="filter() === s"
+        (click)="setFilter(s)"
+      >
+        <span class="inline-block size-2.5 rounded-sm" [style.background]="style(s).swatch"></span>
+        {{ style(s).label }} ({{ counts()[s] }})
+      </button>
+    }
+  </div>
+
+  <div class="grid gap-4 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] items-start">
+    <div class="flex flex-col gap-4 min-w-0">
+      <!-- Where the buildings stand -->
+      <section aria-label="Map" class="rounded-lg bg-white p-3 flex flex-col gap-2">
+        <div class="flex flex-wrap items-baseline gap-x-3">
+          <h3 class="font-semibold">Map</h3>
+          <p class="text-xs text-gray-700">
+            Each dot is a building, placed by its floor's coordinates and coloured by the status most of its
+            units have. Click one to show only that building below.
+          </p>
+        </div>
+        <div #mapHost class="h-80 w-full rounded-md overflow-hidden z-0" role="region" aria-label="Map of the master plan's buildings"></div>
+        @if (unplacedCount()) {
+          <p class="text-xs text-gray-700">
+            {{ unplacedCount() }} {{ unplacedCount() === 1 ? 'building has' : 'buildings have' }} no floor
+            coordinates and {{ unplacedCount() === 1 ? 'is' : 'are' }} not on the map.
+          </p>
+        }
+      </section>
+
+      <!-- Each building, floor by floor -->
+      <section aria-label="Buildings" class="flex flex-col gap-3">
+        @if (focusName(); as name) {
+          <div class="flex items-center gap-3">
+            <p class="text-sm">Showing <b>{{ name }}</b> only</p>
+            <button type="button" class="h-9 px-3 rounded-md border border-gray-300 bg-white text-sm" (click)="showAllBuildings()">
+              Show all buildings
+            </button>
+          </div>
+        }
+
+        @if (loading()) {
+          <p class="rounded-lg bg-white p-4 text-sm text-gray-700">Loading units…</p>
+        } @else if (!buildings().length) {
+          <p class="rounded-lg bg-white p-4 text-sm text-gray-700">
+            No units are linked to this master plan yet. Link them from the Units panel on this page.
+          </p>
+        }
+
+        @for (b of visibleBuildings(); track b.id) {
+          <article [id]="'mp-building-' + b.id" class="rounded-lg bg-white p-3 flex flex-col gap-2 scroll-mt-4">
+            <header class="flex flex-wrap items-baseline gap-x-3">
+              <h3 class="font-semibold">{{ b.name }}</h3>
+              <p class="text-xs text-gray-700">
+                {{ b.floors.length }} {{ b.floors.length === 1 ? 'floor' : 'floors' }} · {{ b.unitCount }}
+                {{ b.unitCount === 1 ? 'unit' : 'units' }}
+              </p>
+            </header>
+            <div class="flex flex-col gap-1">
+              @for (f of b.floors; track f.id) {
+                <div class="flex items-stretch gap-2">
+                  <div class="w-28 shrink-0 text-xs text-gray-700 flex items-center">
+                    {{ f.name }}@if (f.isBase) { <span class="ml-1">(base)</span> }
+                  </div>
+                  <div class="flex flex-wrap gap-1 flex-1 border-l border-gray-200 pl-2">
+                    @for (u of f.units; track u.id) {
+                      <button
+                        type="button"
+                        class="min-w-16 h-11 px-2 rounded border text-xs font-medium transition-opacity"
+                        [style.background]="style(u.status).bg"
+                        [style.color]="style(u.status).fg"
+                        [style.border-color]="style(u.status).swatch"
+                        [style.opacity]="dimmed(u) ? 0.25 : 1"
+                        [style.outline]="selectedId() === u.id ? '3px solid #c39a3d' : null"
+                        [style.outline-offset]="selectedId() === u.id ? '1px' : null"
+                        [attr.aria-label]="unitLabel(u)"
+                        [attr.aria-pressed]="selectedId() === u.id"
+                        (click)="select(u)"
+                      >
+                        {{ u.number }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          </article>
+        }
+      </section>
+    </div>
+
+    <!-- The unit picked -->
+    <aside aria-label="Selected unit" class="rounded-lg bg-white p-3 flex flex-col gap-3 xl:sticky xl:top-2">
+      @if (selected(); as u) {
+        <div class="flex items-start gap-2">
+          <div class="flex-1 min-w-0">
+            <p class="text-xs text-gray-700">Selected unit</p>
+            <h3 class="text-xl font-semibold truncate">{{ u.number }}</h3>
+          </div>
+          <span
+            class="px-2 py-1 rounded-full text-xs font-semibold"
+            [style.background]="style(u.status).bg"
+            [style.color]="style(u.status).fg"
+          >
+            {{ style(u.status).label }}
+          </span>
+        </div>
+        <dl class="grid grid-cols-[110px_1fr] gap-x-2 gap-y-2 text-sm">
+          <dt class="text-gray-700">Name</dt>
+          <dd>{{ u.name || '—' }}</dd>
+          <dt class="text-gray-700">Building</dt>
+          <dd>{{ u.buildingName }}</dd>
+          <dt class="text-gray-700">Floor</dt>
+          <dd>{{ u.floorName }}</dd>
+          <dt class="text-gray-700">Area</dt>
+          <dd>{{ u.area !== null ? (u.area | number: '1.0-2') : '—' }}</dd>
+          <dt class="text-gray-700">Net / gross</dt>
+          <dd>
+            {{ u.netArea !== null ? (u.netArea | number: '1.0-2') : '—' }} /
+            {{ u.grossArea !== null ? (u.grossArea | number: '1.0-2') : '—' }}
+          </dd>
+          <dt class="text-gray-700">Status since</dt>
+          <dd>{{ u.since ? (u.since | date: 'd MMM y') : '—' }}</dd>
+        </dl>
+        <a
+          [routerLink]="['/unit-management/units', u.id]"
+          class="h-11 rounded-md bg-primary text-white font-medium text-sm flex items-center justify-center"
+        >
+          Open unit
+        </a>
+      } @else {
+        <h3 class="font-semibold">Selected unit</h3>
+        <p class="text-sm text-gray-700">Pick a unit in a building to see its details here.</p>
+      }
+
+      <div class="border-t border-gray-200 pt-3 flex flex-col gap-1">
+        <h4 class="text-xs font-semibold uppercase text-gray-600">Key</h4>
+        @for (s of statusOrder; track s) {
+          <p class="text-xs flex items-center gap-2">
+            <span class="inline-block size-3 rounded-sm border" [style.background]="style(s).bg" [style.border-color]="style(s).swatch"></span>
+            {{ style(s).label }}
+          </p>
+        }
+      </div>
+    </aside>
+  </div>
+</div>
