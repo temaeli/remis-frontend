@@ -4,6 +4,7 @@ import { BaseComponent } from '@shared/components/base-componet/base-component';
 import { FieldConfig, FieldType } from '@shared/components/generic-form/field.interface';
 import { ActionButton } from '@shared/components/action-buttons/action-buttons.inteface';
 import { HasPermissionDirective } from '@shared/directives/has-permission.directive';
+import { responseGqlFields } from '@shared/fetch/graphql.constants';
 import {
   descriptionField,
   entityLink$,
@@ -128,6 +129,41 @@ const ALL_ACTIONS = [...OCCUPANCY, ...CARE, ...SERVICES, ...CLOSING, ...OWNERSHI
 const ACTION_LINKS = new Set(ALL_ACTIONS.map((a) => a.link).filter(Boolean));
 
 /** A unit's own connections: what a reading or a disconnection on its page is offered. */
+/** Puts the unit on the market: PUBLISHED becomes its latest status. */
+const PUBLISH_UNIT = gql`
+  mutation publishUnit($unitUid: String) {
+    publishUnit(unitUid: $unitUid) {
+      ${responseGqlFields('uid')}
+    }
+  }
+`;
+
+/**
+ * Publish: puts the unit on the market, so it is listed on the public home page
+ * and open for applications. The backend refuses a unit already published, or
+ * sold, leased, occupied, booked, allocated or decommissioned, and says which.
+ */
+const publishButton = (comp: BaseComponent, unit: LookupModule): ActionButton => ({
+  icon: 'campaign',
+  label: 'Publish',
+  toolTip: 'Put this unit on the market: list it on the home page and open it for applications',
+  permissions: ['ROLE_PUBLISH_UNIT'],
+  hideFunction: (u?: Lookup) => !u,
+  confirmDataMapper: (u?: Lookup) => ({
+    title: 'Publish Unit',
+    confirmText: 'PUBLISH',
+    message: `Put unit <b>${u?.['name'] ?? ''}</b> on the market? It will be listed on the public home page, where anyone can apply for it.`,
+  }),
+  click: async (u: Lookup) => {
+    await comp.fs.fetch({
+      mutation: PUBLISH_UNIT,
+      variables: { unitUid: u?.id },
+      notify: true,
+      successFn: () => unit.changed$.next(undefined),
+    });
+  },
+});
+
 const SERVICE_CONNECTIONS_BY_UNIT = gql`
   query serviceConnectionsByUnit($unitUid: String) {
     serviceConnectionsByUnit(unitUid: $unitUid) {
@@ -228,6 +264,7 @@ export function unitActions(comp: BaseComponent, unit: LookupModule): ActionButt
     group('Closing', 'gavel', 'Give notice, terminate or evict', CLOSING),
     group('Ownership', 'account_balance', 'Sale, title deeds, liabilities and loans', OWNERSHIP),
     group('Status', 'flag', 'Set the status or flag this unit', STATUS),
+    publishButton(comp, unit),
     {
       icon: 'link',
       label: 'Link to…',

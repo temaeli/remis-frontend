@@ -12,6 +12,7 @@
       <span class="brand-txt">REMIS<small>Watumishi Housing</small></span>
     </div>
     <div class="nav-links">
+      <a href="#units">Units for sale</a>
       <a href="#lifecycle">Lifecycle</a>
       <a href="#modules">Modules</a>
       <a href="#audit">Audit &amp; control</a>
@@ -239,247 +240,62 @@
   </div>
 </div>
 
-<section class="docset" id="docset" style="padding-top: 0">
+<!-- UNITS ON THE MARKET — the units the office has published, live from REMIS -->
+<section class="market" id="units" style="padding-top: 0">
   <div class="wrap">
-    <div class="sec-head reveal" style="margin-bottom: 0">
-      <div class="kicker">The record behind the deed</div>
-      <h2>Every title is backed by its plan.</h2>
+    <div class="sec-head reveal">
+      <div class="kicker">On the market now</div>
+      <h2>Units you can apply for today.</h2>
       <p>
-        The same parcel carries its building elevation and approved master plan through REMIS
-        &mdash; from project registration to the certificate above.
+        Every unit below has been published by Watumishi Housing and is open for applications.
+        Choose one and apply &mdash; sign in, or register first if you are new.
       </p>
     </div>
-    <div class="docset-grid">
-      <!-- BUILDING ELEVATION — interactive -->
-      <div class="doc reveal d1">
-        <div class="doc-head">
-          <div>
-            <h3>Building Elevation</h3>
-            <span class="sheet">SHEET A-201 &middot; USA-RIVER BLOCK C</span>
-          </div>
-          <span class="tag">Real Estate Investment</span>
-        </div>
-        <div class="explorer">
-          <svg class="canvas bdraw" id="bldg" viewBox="0 0 340 230" xmlns="http://www.w3.org/2000/svg">
-            <line x1="20" y1="206" x2="320" y2="206" stroke="#435a70" stroke-width="1.4" />
-            <path class="roof" d="M88 56 L170 30 L252 56" fill="none" stroke="#1c7a4d" stroke-width="1.8" />
 
-            <g
-              class="floor-grp"
-              [class.active]="selectedLevel() === 4"
-              tabindex="0"
-              role="button"
-              aria-label="Level 4 — Penthouse"
-              (click)="openFloor(4)"
-              (keydown)="onFloorKey($event, 4)"
-            >
-              <rect class="floorfill" x="96" y="56" width="148" height="30" />
-              <rect class="floor f5" x="96" y="56" width="148" height="30" fill="none" stroke="#14487a" stroke-width="1.6" />
-              <g class="bwin" fill="#cfe0ee" stroke="#14487a" stroke-width="0.8">
-                <rect x="110" y="64" width="16" height="14" /><rect x="138" y="64" width="16" height="14" /><rect x="186" y="64" width="16" height="14" /><rect x="214" y="64" width="16" height="14" />
-              </g>
-            </g>
-            <g
-              class="floor-grp"
-              [class.active]="selectedLevel() === 3"
-              tabindex="0"
-              role="button"
-              aria-label="Level 3"
-              (click)="openFloor(3)"
-              (keydown)="onFloorKey($event, 3)"
-            >
-              <rect class="floorfill" x="96" y="86" width="148" height="30" />
-              <rect class="floor f4" x="96" y="86" width="148" height="30" fill="none" stroke="#14487a" stroke-width="1.6" />
-              <g class="bwin" fill="#cfe0ee" stroke="#14487a" stroke-width="0.8">
-                <rect x="110" y="94" width="16" height="14" /><rect x="138" y="94" width="16" height="14" /><rect x="186" y="94" width="16" height="14" /><rect x="214" y="94" width="16" height="14" />
-              </g>
-            </g>
-            <g
-              class="floor-grp"
-              [class.active]="selectedLevel() === 2"
-              tabindex="0"
-              role="button"
-              aria-label="Level 2"
-              (click)="openFloor(2)"
-              (keydown)="onFloorKey($event, 2)"
-            >
-              <rect class="floorfill" x="96" y="116" width="148" height="30" />
-              <rect class="floor f3" x="96" y="116" width="148" height="30" fill="none" stroke="#14487a" stroke-width="1.6" />
-              <g class="bwin" fill="#cfe0ee" stroke="#14487a" stroke-width="0.8">
-                <rect x="110" y="124" width="16" height="14" /><rect x="138" y="124" width="16" height="14" /><rect x="186" y="124" width="16" height="14" /><rect x="214" y="124" width="16" height="14" />
-              </g>
-            </g>
-            <g
-              class="floor-grp"
-              [class.active]="selectedLevel() === 1"
-              tabindex="0"
-              role="button"
-              aria-label="Level 1"
-              (click)="openFloor(1)"
-              (keydown)="onFloorKey($event, 1)"
-            >
-              <rect class="floorfill" x="96" y="146" width="148" height="30" />
-              <rect class="floor f2" x="96" y="146" width="148" height="30" fill="none" stroke="#14487a" stroke-width="1.6" />
-              <g class="bwin" fill="#cfe0ee" stroke="#14487a" stroke-width="0.8">
-                <rect x="110" y="154" width="16" height="14" /><rect x="138" y="154" width="16" height="14" /><rect x="186" y="154" width="16" height="14" /><rect x="214" y="154" width="16" height="14" />
-              </g>
-            </g>
-            <g
-              class="floor-grp"
-              [class.active]="selectedLevel() === 0"
-              tabindex="0"
-              role="button"
-              aria-label="Ground Floor"
-              (click)="openFloor(0)"
-              (keydown)="onFloorKey($event, 0)"
-            >
-              <rect class="floorfill" x="96" y="176" width="148" height="30" />
-              <rect class="floor f1" x="96" y="176" width="148" height="30" fill="none" stroke="#14487a" stroke-width="1.6" />
-              <g class="bwin" fill="#cfe0ee" stroke="#14487a" stroke-width="0.8">
-                <rect x="110" y="184" width="16" height="14" /><rect x="138" y="184" width="16" height="14" /><rect x="186" y="184" width="16" height="14" /><rect x="214" y="184" width="16" height="14" />
-              </g>
-              <rect class="bwin" x="160" y="188" width="20" height="18" fill="#14487a" />
-            </g>
-
-            <g class="bwin" font-family="JetBrains Mono, monospace" font-size="8" fill="#435a70">
-              <text x="278" y="209">GF</text><text x="278" y="179">L1</text><text x="278" y="149">L2</text><text x="278" y="119">L3</text><text x="278" y="89">L4</text>
-            </g>
-            <g stroke="#c39a3d" stroke-width="1">
-              <line class="lvl f1" x1="256" y1="206" x2="272" y2="206" /><line class="lvl f2" x1="256" y1="176" x2="272" y2="176" /><line class="lvl f3" x1="256" y1="146" x2="272" y2="146" /><line class="lvl f4" x1="256" y1="116" x2="272" y2="116" /><line class="lvl f5" x1="256" y1="86" x2="272" y2="86" />
-            </g>
-            <text class="bwin" x="170" y="224" font-family="JetBrains Mono, monospace" font-size="8" fill="#435a70" text-anchor="middle">5 STOREYS &middot; 20 UNITS</text>
-          </svg>
-          <div class="explore-hint">Click a floor to look inside</div>
-
-          <div class="exp-panel" id="expPanel" [class.open]="currentLevel()" aria-live="polite">
-            @if (currentLevel(); as level) {
-              <div class="exp-head">
-                <div class="lvl-name">
-                  {{ level.name }} <span>{{ level.code }} &middot; {{ level.units.length }} units</span>
-                </div>
-                <button class="exp-close" (click)="closeFloor()">&times; Close</button>
+    @if (units.loading()) {
+      <p class="market-note" role="status">Loading the units on the market&hellip;</p>
+    } @else if (units.failed()) {
+      <p class="market-note" role="status">The units on the market could not be loaded. Please try again shortly.</p>
+    } @else if (!units.list().length) {
+      <p class="market-note" role="status">No units are on the market right now. Please check back soon.</p>
+    } @else {
+      <ul class="market-grid" aria-label="Units on the market">
+        @for (u of units.list(); track u.uid) {
+          <li class="unit-card">
+            <div class="uc-head">
+              <div>
+                <h3>{{ u.name }}</h3>
+                @if (u.assignedNumber) {
+                  <span class="uc-code">{{ u.assignedNumber }}</span>
+                }
               </div>
-              <div class="exp-body">
-                <div>
-                  <svg class="floorplan-svg" viewBox="0 0 320 210" xmlns="http://www.w3.org/2000/svg">
-                    <rect x="8" y="8" width="304" height="194" fill="none" stroke="#14487a" stroke-width="2" />
-                    <line x1="8" y1="104" x2="312" y2="104" stroke="#435a70" stroke-width="1" stroke-dasharray="4 4" />
-                    <rect x="140" y="96" width="40" height="16" fill="#e7ece4" stroke="#8a2a2f" stroke-width="1" />
-                    <text x="160" y="107" font-family="JetBrains Mono, monospace" font-size="7" fill="#8a2a2f" text-anchor="middle">CORE</text>
-
-                    @for (unit of level.units; track unit.u; let i = $index) {
-                      <rect
-                        [attr.x]="unitLayout[i].x"
-                        [attr.y]="unitLayout[i].y"
-                        [attr.width]="unitLayout[i].w"
-                        [attr.height]="unitLayout[i].h"
-                        rx="2"
-                        stroke-width="1.6"
-                        class="u-cell"
-                        [class]="'u-cell ' + statusMeta[unit.status].cls"
-                        [class.sel]="selectedUnit() === unit"
-                        (click)="selectUnit(unit)"
-                      />
-                      <text
-                        [attr.x]="unitLayout[i].x + 10"
-                        [attr.y]="unitLayout[i].y + 18"
-                        font-family="Fraunces, serif"
-                        font-size="13"
-                        font-weight="600"
-                        fill="#0f2438"
-                        style="pointer-events: none"
-                        >{{ unit.u }}</text
-                      >
-                      <text
-                        [attr.x]="unitLayout[i].x + 10"
-                        [attr.y]="unitLayout[i].y + 33"
-                        font-family="JetBrains Mono, monospace"
-                        font-size="7"
-                        fill="#435a70"
-                        style="pointer-events: none"
-                        >{{ unit.type.split(' ')[0] }}</text
-                      >
-                      <text
-                        [attr.x]="unitLayout[i].x + unitLayout[i].w - 8"
-                        [attr.y]="unitLayout[i].y + unitLayout[i].h - 8"
-                        font-family="JetBrains Mono, monospace"
-                        font-size="7"
-                        fill="#435a70"
-                        text-anchor="end"
-                        style="pointer-events: none"
-                        >{{ statusMeta[unit.status].label }}</text
-                      >
-                    }
-                  </svg>
-                  <div class="legend">
-                    <span class="la"><i></i>Available</span>
-                    <span class="lr"><i></i>Reserved</span>
-                    <span class="ls"><i></i>Sold</span>
-                  </div>
-                </div>
-                <div class="unit-detail">
-                  @if (selectedUnit(); as u) {
-                    <div class="ud-top">
-                      <div>
-                        <h5>Unit {{ u.u }}</h5>
-                        <div class="ud-sub">{{ level.code }} &middot; USA-RIVER BLOCK C</div>
-                      </div>
-                      <span class="ud-status" [class]="statusMeta[u.status].pill">{{ statusMeta[u.status].label }}</span>
-                    </div>
-                    <div class="ud-rows">
-                      <div class="ud-row"><span class="k">Type</span><span class="v">{{ u.type }}</span></div>
-                      <div class="ud-row"><span class="k">Size</span><span class="v">{{ u.size }}</span></div>
-                      <div class="ud-row"><span class="k">Price</span><span class="v">{{ money(u.price) }}</span></div>
-                      <div class="ud-row"><span class="k">Payment mode</span><span class="v">{{ u.mode }}</span></div>
-                      <div class="ud-row"><span class="k">Buyer / client</span><span class="v">{{ u.buyer }}</span></div>
-                      <div class="ud-row"><span class="k">Billing</span><span class="v">{{ u.billing }}</span></div>
-                    </div>
-                  } @else {
-                    <div class="ud-empty">
-                      Select a unit on the plan to see its full record.
-                      <span>Type &middot; size &middot; price &middot; buyer &middot; billing</span>
-                    </div>
-                  }
-                </div>
-              </div>
+              <span class="uc-pill">Available</span>
+            </div>
+            @if (u.building || u.floor) {
+              <p class="uc-where">{{ placeOf(u) }}</p>
             }
-          </div>
-        </div>
-        <div class="doc-foot"><span>Type <b>2&ndash;4 bedroom</b></span><span>Status <b>WIP 100%</b></span></div>
-      </div>
-
-      <!-- MASTER PLAN / FLOOR PLATE -->
-      <div class="doc reveal d2">
-        <div class="doc-head">
-          <div>
-            <h3>Master Plan &mdash; Floor Plate</h3>
-            <span class="sheet">SHEET A-104 &middot; TYPICAL LEVEL</span>
-          </div>
-          <span class="tag">Approved</span>
-        </div>
-        <svg class="canvas pdraw" id="plan" viewBox="0 0 340 230" xmlns="http://www.w3.org/2000/svg">
-          <path class="wall" d="M28 26 H312 V204 H28 Z" fill="none" stroke="#14487a" stroke-width="2" />
-          <line class="part" x1="28" y1="112" x2="312" y2="112" stroke="#435a70" stroke-width="1" stroke-dasharray="4 4" />
-          <line class="part" x1="28" y1="128" x2="312" y2="128" stroke="#435a70" stroke-width="1" stroke-dasharray="4 4" />
-          <rect class="room r1" x="28" y="26" width="94" height="86" fill="none" stroke="#1c7a4d" stroke-width="1.3" />
-          <rect class="room r2" x="122" y="26" width="96" height="86" fill="none" stroke="#1c7a4d" stroke-width="1.3" />
-          <rect class="room r3" x="218" y="26" width="94" height="86" fill="none" stroke="#1c7a4d" stroke-width="1.3" />
-          <rect class="room r2" x="28" y="128" width="94" height="76" fill="none" stroke="#1c7a4d" stroke-width="1.3" />
-          <rect class="room r3" x="122" y="128" width="96" height="76" fill="none" stroke="#1c7a4d" stroke-width="1.3" />
-          <rect class="room r4" x="218" y="128" width="94" height="76" fill="none" stroke="#1c7a4d" stroke-width="1.3" />
-          <rect class="room r4" x="150" y="112" width="40" height="16" fill="#e7ece4" stroke="#8a2a2f" stroke-width="1" />
-          <g class="plabel" stroke="#c39a3d" stroke-width="0.8" fill="none">
-            <path d="M70 112 a10 10 0 0 1 10 -10" /><path d="M166 112 a10 10 0 0 1 10 -10" /><path d="M262 112 a10 10 0 0 1 10 -10" />
-          </g>
-          <g class="plabel" font-family="JetBrains Mono, monospace" font-size="8" fill="#435a70" text-anchor="middle">
-            <text x="75" y="72">UNIT A</text><text x="170" y="72">UNIT B</text><text x="265" y="72">UNIT C</text>
-            <text x="75" y="170">UNIT D</text><text x="170" y="170">CORE</text><text x="265" y="170">UNIT E</text>
-          </g>
-          <text class="plabel" x="170" y="220" font-family="JetBrains Mono, monospace" font-size="8" fill="#435a70" text-anchor="middle">TYPICAL FLOOR &middot; 4 UNITS + CORE</text>
-        </svg>
-        <div class="doc-foot"><span>Units/floor <b>4</b></span><span>Master plan <b>v3 &middot; approved</b></span></div>
-      </div>
-    </div>
+            @if (u.description && u.description !== u.name) {
+              <p class="uc-desc">{{ u.description }}</p>
+            }
+            <dl class="uc-facts">
+              @if (u.area) {
+                <div><dt>Area</dt><dd>{{ u.area }} m&sup2;</dd></div>
+              }
+              @if (u.netArea) {
+                <div><dt>Net</dt><dd>{{ u.netArea }} m&sup2;</dd></div>
+              }
+              <div><dt>Price</dt><dd>{{ priceOf(u) }}</dd></div>
+              @if (u.publishedAt) {
+                <div><dt>Listed</dt><dd>{{ listedOn(u.publishedAt) }}</dd></div>
+              }
+            </dl>
+            <button type="button" class="btn-primary uc-apply" (click)="apply(u)" [attr.aria-label]="'Apply for unit ' + u.name">
+              Apply for this unit &rarr;
+            </button>
+          </li>
+        }
+      </ul>
+    }
   </div>
 </section>
 
