@@ -4,32 +4,17 @@ import {
   Component,
   ElementRef,
   OnDestroy,
-  computed,
   inject,
   signal,
 } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MatIcon } from '@angular/material/icon';
 import { SettingsService } from '@core/settings/settings.service';
+import { AuthService } from '@routes/auth/auth.service';
+import { dateText } from '@routes/unit-management/inspection/date-text';
 
-interface UnitRecord {
-  u: string;
-  type: string;
-  size: string;
-  price: number;
-  status: 'avail' | 'resv' | 'sold';
-  buyer: string;
-  mode: string;
-  billing: string;
-}
-
-interface FloorLevel {
-  level: number;
-  name: string;
-  code: string;
-  units: UnitRecord[];
-}
+import { PublicUnit, PublishedUnitsService, rememberUnitToApplyFor } from './published-units';
 
 interface UnitLayout {
   x: number;
@@ -43,253 +28,6 @@ const STATUS_META = {
   resv: { cls: 'u-resv', pill: 'st-resv', label: 'Reserved' },
   sold: { cls: 'u-sold', pill: 'st-sold', label: 'Sold' },
 } as const;
-
-// Illustrative sample data for the interactive floor explorer — swap for real WHI records.
-const LEVELS: FloorLevel[] = [
-  {
-    level: 0,
-    name: 'Ground Floor',
-    code: 'GF',
-    units: [
-      {
-        u: 'A',
-        type: '2-Bed Apartment',
-        size: '78 m²',
-        price: 132000000,
-        status: 'sold',
-        buyer: 'E. Mwakalinga (Public Servant)',
-        mode: 'Mortgage',
-        billing: 'Cleared',
-      },
-      {
-        u: 'B',
-        type: '2-Bed Apartment',
-        size: '78 m²',
-        price: 132000000,
-        status: 'sold',
-        buyer: 'A. Kimaro',
-        mode: 'Hire Purchase',
-        billing: 'Instalment 6/24',
-      },
-      {
-        u: 'C',
-        type: 'Commercial Space',
-        size: '54 m²',
-        price: 96000000,
-        status: 'resv',
-        buyer: 'Zawadi Pharmacy Ltd (BRELA verified)',
-        mode: 'Full Cash',
-        billing: 'Application fee paid',
-      },
-      {
-        u: 'D',
-        type: '2-Bed Apartment',
-        size: '80 m²',
-        price: 135000000,
-        status: 'avail',
-        buyer: '—',
-        mode: '—',
-        billing: '—',
-      },
-    ],
-  },
-  {
-    level: 1,
-    name: 'Level 1',
-    code: 'L1',
-    units: [
-      {
-        u: 'A',
-        type: '3-Bed Apartment',
-        size: '104 m²',
-        price: 186000000,
-        status: 'sold',
-        buyer: 'F. Ngassa',
-        mode: 'Mortgage',
-        billing: 'Cleared',
-      },
-      {
-        u: 'B',
-        type: '3-Bed Apartment',
-        size: '104 m²',
-        price: 186000000,
-        status: 'resv',
-        buyer: 'P. Materu',
-        mode: 'Hire Purchase',
-        billing: 'Deposit paid',
-      },
-      {
-        u: 'C',
-        type: '2-Bed Apartment',
-        size: '82 m²',
-        price: 138000000,
-        status: 'avail',
-        buyer: '—',
-        mode: '—',
-        billing: '—',
-      },
-      {
-        u: 'D',
-        type: '2-Bed Apartment',
-        size: '82 m²',
-        price: 138000000,
-        status: 'sold',
-        buyer: 'S. Hamdani',
-        mode: 'Full Cash',
-        billing: 'Cleared',
-      },
-    ],
-  },
-  {
-    level: 2,
-    name: 'Level 2',
-    code: 'L2',
-    units: [
-      {
-        u: 'A',
-        type: '3-Bed Apartment',
-        size: '106 m²',
-        price: 190000000,
-        status: 'avail',
-        buyer: '—',
-        mode: '—',
-        billing: '—',
-      },
-      {
-        u: 'B',
-        type: '3-Bed Apartment',
-        size: '106 m²',
-        price: 190000000,
-        status: 'sold',
-        buyer: 'R. Kessy',
-        mode: 'Mortgage',
-        billing: 'Cleared',
-      },
-      {
-        u: 'C',
-        type: '2-Bed Apartment',
-        size: '84 m²',
-        price: 142000000,
-        status: 'resv',
-        buyer: 'M. Lyimo',
-        mode: 'Hire Purchase',
-        billing: 'Deposit paid',
-      },
-      {
-        u: 'D',
-        type: '2-Bed Apartment',
-        size: '84 m²',
-        price: 142000000,
-        status: 'avail',
-        buyer: '—',
-        mode: '—',
-        billing: '—',
-      },
-    ],
-  },
-  {
-    level: 3,
-    name: 'Level 3',
-    code: 'L3',
-    units: [
-      {
-        u: 'A',
-        type: '4-Bed Apartment',
-        size: '128 m²',
-        price: 236000000,
-        status: 'resv',
-        buyer: 'D. Shirima',
-        mode: 'Mortgage',
-        billing: 'Under assessment',
-      },
-      {
-        u: 'B',
-        type: '3-Bed Apartment',
-        size: '108 m²',
-        price: 194000000,
-        status: 'avail',
-        buyer: '—',
-        mode: '—',
-        billing: '—',
-      },
-      {
-        u: 'C',
-        type: '3-Bed Apartment',
-        size: '108 m²',
-        price: 194000000,
-        status: 'sold',
-        buyer: 'G. Batenga',
-        mode: 'Full Cash',
-        billing: 'Cleared',
-      },
-      {
-        u: 'D',
-        type: '2-Bed Apartment',
-        size: '86 m²',
-        price: 146000000,
-        status: 'avail',
-        buyer: '—',
-        mode: '—',
-        billing: '—',
-      },
-    ],
-  },
-  {
-    level: 4,
-    name: 'Level 4 — Penthouse',
-    code: 'L4',
-    units: [
-      {
-        u: 'A',
-        type: '4-Bed Penthouse',
-        size: '156 m²',
-        price: 312000000,
-        status: 'sold',
-        buyer: 'Watumishi SACCOS',
-        mode: 'Full Cash',
-        billing: 'Cleared',
-      },
-      {
-        u: 'B',
-        type: '4-Bed Penthouse',
-        size: '156 m²',
-        price: 312000000,
-        status: 'resv',
-        buyer: 'H. Nyerere',
-        mode: 'Mortgage',
-        billing: 'Offer accepted',
-      },
-      {
-        u: 'C',
-        type: '3-Bed Apartment',
-        size: '112 m²',
-        price: 202000000,
-        status: 'avail',
-        buyer: '—',
-        mode: '—',
-        billing: '—',
-      },
-      {
-        u: 'D',
-        type: '3-Bed Apartment',
-        size: '112 m²',
-        price: 202000000,
-        status: 'avail',
-        buyer: '—',
-        mode: '—',
-        billing: '—',
-      },
-    ],
-  },
-];
-
-// Fixed 4-quadrant unit layout on the 320x210 floorplan viewBox — same for every level.
-const UNIT_LAYOUT: UnitLayout[] = [
-  { x: 14, y: 14, w: 138, h: 82 },
-  { x: 168, y: 14, w: 138, h: 82 },
-  { x: 14, y: 114, w: 138, h: 82 },
-  { x: 168, y: 114, w: 138, h: 82 },
-];
 
 interface NeighborPlot {
   id: string;
@@ -367,45 +105,51 @@ export class Home implements AfterViewInit, OnDestroy {
 
   st = inject(SettingsService);
 
-  readonly levels = LEVELS;
-  readonly unitLayout = UNIT_LAYOUT;
   readonly statusMeta = STATUS_META;
   readonly neighborPlots = NEIGHBOR_PLOTS;
   readonly neighborLayout = NEIGHBOR_LAYOUT;
   readonly subjectLayout = SUBJECT_LAYOUT;
 
-  selectedLevel = signal<number | null>(null);
-  selectedUnit = signal<UnitRecord | null>(null);
   showNeighborhood = signal(false);
   selectedNeighbor = signal<NeighborPlot | null>(null);
 
-  currentLevel = computed<FloorLevel | null>(() => {
-    const level = this.selectedLevel();
-    return level === null ? null : (this.levels.find((l) => l.level === level) ?? null);
-  });
+  /** The units on the market, live from REMIS: what the office has published. */
+  readonly units = inject(PublishedUnitsService);
+  private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
 
-  openFloor(level: number): void {
-    this.selectedLevel.set(level);
-    this.selectedUnit.set(null);
-    queueMicrotask(() => {
-      this.el.nativeElement
-        .querySelector('#expPanel')
-        ?.scrollIntoView({
-          behavior: this.prefersReducedMotion() ? 'auto' : 'smooth',
-          block: 'nearest',
-        });
-    });
+  constructor() {
+    void this.units.load();
   }
 
-  closeFloor(): void {
-    this.selectedLevel.set(null);
-    this.selectedUnit.set(null);
+  /** Building, then floor: "Mwongozo Block C · Level 2". */
+  placeOf(unit: PublicUnit): string {
+    return [unit.building, unit.floor].filter(Boolean).join(' · ');
   }
 
-  onFloorKey(event: KeyboardEvent, level: number): void {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      this.openFloor(level);
+  /** The cheapest fee set on the unit, or that the price is on request. */
+  priceOf(unit: PublicUnit): string {
+    const cheapest = unit.fees?.find((fee) => fee.amount != null);
+    if (!cheapest) return 'On request';
+    const amount = 'TZS ' + Number(cheapest.amount).toLocaleString('en-US');
+    return (unit.fees?.length ?? 0) > 1 ? `From ${amount}` : amount;
+  }
+
+  listedOn(when: string): string {
+    return dateText(when, 'mediumDate');
+  }
+
+  /**
+   * Apply for the unit. An applicant who is signed in goes straight to the
+   * application with the unit chosen; anyone else signs in (or registers) first,
+   * and the unit is kept until they are in.
+   */
+  apply(unit: PublicUnit): void {
+    rememberUnitToApplyFor(unit.uid);
+    if (this.auth.userType() === 'external') {
+      void this.router.navigate(['/portal/applications'], { queryParams: { unit: unit.uid } });
+    } else {
+      void this.router.navigateByUrl('/auth/login');
     }
   }
 
@@ -442,14 +186,6 @@ export class Home implements AfterViewInit, OnDestroy {
       event.preventDefault();
       this.selectNeighborPlot(plot);
     }
-  }
-
-  selectUnit(unit: UnitRecord): void {
-    this.selectedUnit.set(unit);
-  }
-
-  money(amount: number): string {
-    return 'TZS ' + amount.toLocaleString('en-US');
   }
 
   toggleTheme(): void {

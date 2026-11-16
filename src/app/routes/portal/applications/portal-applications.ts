@@ -13,6 +13,7 @@ import { FieldConfig, FieldType } from '@shared/components/generic-form/field.in
 import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
 import { getDisplayName, navigateRelativeTo } from '@shared/components/view-component/view.helpers';
 import { responseGqlFields } from '@shared/fetch/graphql.constants';
+import { takeUnitToApplyFor } from '@routes/home/published-units';
 import { Application, MY_APPLICATIONS, statusClass } from './portal-application.shared';
 
 /** A service open for applications: an approved workflow. */
@@ -196,20 +197,39 @@ export class PortalApplications extends BaseComponent implements OnInit {
   ngOnInit(): void {
     this.loadApplications();
     this.subs.add(application$.subscribe(() => this.loadApplications()));
+    this.applyForChosenUnit();
   }
 
-  protected openApplyModal(): void {
+  /**
+   * A unit chosen with Apply on the home page — named in the link (?unit=), or
+   * kept while its applicant signed in or finished their profile — opens the
+   * Apply form with that unit filled in.
+   */
+  private applyForChosenUnit(): void {
+    if (this.feedback) return;
+    const fromLink = this.route.snapshot.queryParamMap.get('unit');
+    const kept = takeUnitToApplyFor();
+    const unitUid = fromLink || kept;
+    if (!unitUid) return;
+    if (fromLink) {
+      void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    }
+    // After the page has drawn, so the modal does not open mid-render.
+    setTimeout(() => this.openApplyModal(unitUid));
+  }
+
+  protected openApplyModal(unitUid?: string): void {
     const chosen = (id: unknown) => this.services.get(String(id ?? ''));
     // The fee list follows the unit chosen: its query reads this, and re-runs
     // whenever it changes.
-    const unitUid$ = new BehaviorSubject<string | null>(null);
+    const unitUid$ = new BehaviorSubject<string | null>(unitUid ?? null);
     const unitFields: FieldConfig[] = this.feedback
       ? []
       : [
           {
             key: 'unitUid',
             label: 'Unit',
-            hint: 'Only units that are available are listed',
+            hint: 'Only units on the market (published) or available are listed',
             type: FieldType.select,
             optionsVariables: {
               valueKey: 'id',
@@ -251,7 +271,8 @@ export class PortalApplications extends BaseComponent implements OnInit {
 
     const formParameter: FormParameters = {
       title: this.modalTitle,
-      model: {},
+      // A unit chosen on the home page comes filled in; the service is still chosen here.
+      model: unitUid ? { unitUid } : {},
       closeAction$: application$,
       fields: [
         {

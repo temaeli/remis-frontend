@@ -15,6 +15,7 @@ import { LoginCredentials, User } from '../auth.interface';
 import { Subscription } from 'rxjs';
 import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
 import { settings$ } from '@core/settings/settings.store';
+import { peekUnitToApplyFor } from '@routes/home/published-units';
 
 @Component({
   selector: 'app-login',
@@ -101,12 +102,21 @@ export class LoginComponent implements OnDestroy {
     this.errorMessage = msg;
   }
 
-  /** Staff to their modules, external users (isStaff === false) to their portal. */
+  /**
+   * Staff to their modules, external users (isStaff === false) to their portal —
+   * or, when they came from Apply on a unit on the home page, straight to its
+   * application.
+   */
   private redirectUser(user: User): void {
     if (user?.isStaff === true) {
       this.router.navigateByUrl('/staff-landing');
     } else if (user?.isStaff === false) {
-      this.router.navigateByUrl('/portal');
+      const unitUid = peekUnitToApplyFor();
+      if (unitUid) {
+        this.router.navigate(['/portal/applications'], { queryParams: { unit: unitUid } });
+      } else {
+        this.router.navigateByUrl('/portal');
+      }
     } else {
       // Type unknown: home, whose guard sends an external user on to the portal.
       this.router.navigateByUrl('/home');

@@ -1538,3 +1538,114 @@ button:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 3px;
 }
+
+/* Units on the market — the units the office has published, live. */
+.market {
+  padding-top: 62px;
+  border-top: 1px solid var(--line);
+}
+
+.market-note {
+  margin: 28px 0 0;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.market-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 22px;
+  margin: 36px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.unit-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: 0 20px 52px -28px rgba(15, 36, 56, 0.4);
+}
+
+.unit-card::before {
+  position: absolute;
+  inset: 7px;
+  pointer-events: none;
+  content: '';
+  border: 1px solid rgba(195, 154, 61, 0.4);
+}
+
+.uc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.uc-head h3 {
+  margin: 0;
+  font-family: Fraunces, serif;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.uc-code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--ink-soft);
+  letter-spacing: 0.06em;
+}
+
+.uc-pill {
+  padding: 4px 9px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--whi-green);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+  background: rgba(42, 156, 102, 0.15);
+  border-radius: 2px;
+}
+
+.uc-where,
+.uc-desc {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.uc-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.uc-facts dt {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+.uc-facts dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.uc-apply {
+  align-self: flex-start;
+  margin-top: auto;
+  cursor: pointer;
+  border: none;
+}
