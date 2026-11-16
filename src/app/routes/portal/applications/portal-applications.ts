@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
-import { Validators } from '@angular/forms';
+import { FormGroup } from '@angular/forms';
 import { gql } from '@apollo/client/core';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { PageHeaderComponent } from '@shared/components/page-header/page-header.component';
@@ -23,7 +23,7 @@ interface ApplicationService {
   applicationType?: string;
   /** The applicant chooses a unit, which is linked to the application. */
   needsUnit?: boolean;
-  /** Applying also books the unit, for the amount offered. */
+  /** Applying also books the unit, for the amount of one of its fees. */
   booksUnit?: boolean;
   /** Applying also reserves the unit. */
   reservesUnit?: boolean;
@@ -62,18 +62,36 @@ const APPLICATION_UNITS = gql`
   }
 `;
 
+/** A fee set on a unit (`units_fees`): what buying it costs. */
+interface ApplicationFee {
+  id: string;
+  name: string;
+  amount?: number;
+}
+
+/** The fees set on the chosen unit, cheapest first; none for a unit not open for applications. */
+const APPLICATION_UNIT_FEES = gql`
+  query applicationUnitFees($unitUid: String) {
+    applicationUnitFees(unitUid: $unitUid) {
+      id
+      name
+      amount
+    }
+  }
+`;
+
 const SUBMIT_APPLICATION = gql`
   mutation submitApplication(
     $workflowDefinitionUid: String
     $description: String
     $unitUid: String
-    $offeredAmount: BigDecimal
+    $feeUid: String
   ) {
     submitApplication(
       workflowDefinitionUid: $workflowDefinitionUid
       description: $description
       unitUid: $unitUid
-      offeredAmount: $offeredAmount
+      feeUid: $feeUid
     ) {
       ${responseGqlFields(`
         id
@@ -83,6 +101,10 @@ const SUBMIT_APPLICATION = gql`
   }
 `;
 
+/** An amount as the applicant reads it: 5,000,000. */
+const money = (amount: number): string =>
+  Number(amount).toLocaleString('en-US', { maximumFractionDigits: 2 });
+
 /** Fires after an application is made: closes the modal and reloads the table. */
 const application$ = new Subject<Application | undefined>();
 
@@ -90,8 +112,8 @@ const application$ = new Subject<Application | undefined>();
  * The external user's applications, in the same table as the staff lists. Apply
  * opens a modal where they pick a service and describe what they want. For a
  * service about a unit (rent, lease, hire, buy, reserve) they also choose an
- * available unit, and for buying the amount they offer; the backend links the
- * unit and reserves or books it.
+ * available unit, and for buying one of the fees set on that unit — chosen from
+ * a list, not typed; the backend links the unit and reserves or books it.
  *
  * {@link PortalComplaints} is the same page for complaints and other feedback.
  */
@@ -178,6 +200,9 @@ export class PortalApplications extends BaseComponent implements OnInit {
 
   protected openApplyModal(): void {
     const chosen = (id: unknown) => this.services.get(String(id ?? ''));
+    // The fee list follows the unit chosen: its query reads this, and re-runs
+    // whenever it changes.
+    const unitUid$ = new BehaviorSubject<string | null>(null);
     const unitFields: FieldConfig[] = this.feedback
       ? []
       : [
@@ -197,17 +222,28 @@ export class PortalApplications extends BaseComponent implements OnInit {
             },
             validations: [VALIDATOR_REQUIRED],
             showWhen: [{ key: 'workflowDefinitionUid', checker: (id: unknown) => !!chosen(id)?.needsUnit }],
+            onChange: (value: unknown, form?: FormGroup) => {
+              // A fee chosen for another unit is not this unit's.
+              form?.get('feeUid')?.setValue(null);
+              unitUid$.next(value ? String(value) : null);
+            },
             class: 'col-span-full',
           },
           {
-            key: 'offeredAmount',
-            label: 'Amount Offered (TZS)',
-            hint: 'What you offer for the unit; it is recorded as your booking',
-            type: FieldType.number,
-            validations: [
-              VALIDATOR_REQUIRED,
-              { name: 'min', message: 'Must be more than 0', validator: Validators.min(1) },
-            ],
+            key: 'feeUid',
+            label: 'Fee',
+            hint: 'The fees set on the unit you chose; the unit is booked for the one you pick',
+            type: FieldType.select,
+            optionsVariables: {
+              valueKey: 'id',
+              fetchParameter: { query: APPLICATION_UNIT_FEES, variables: { unitUid: unitUid$ } },
+              mapFunction: (fee: ApplicationFee) => ({
+                ...fee,
+                label: fee.amount != null ? `${fee.name} — TZS ${money(fee.amount)}` : fee.name,
+                value: fee.id,
+              }),
+            },
+            validations: [VALIDATOR_REQUIRED],
             showWhen: [{ key: 'workflowDefinitionUid', checker: (id: unknown) => !!chosen(id)?.booksUnit }],
             class: 'col-span-full',
           },
@@ -251,7 +287,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
         workflowDefinitionUid?: string;
         description?: string;
         unitUid?: string;
-        offeredAmount?: number;
+        feeUid?: string;
       }) => {
         const service = chosen(value?.workflowDefinitionUid);
         await this.fs.fetch({
@@ -261,7 +297,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
             workflowDefinitionUid: value?.workflowDefinitionUid,
             description: value?.description,
             unitUid: service?.needsUnit ? value?.unitUid : null,
-            offeredAmount: service?.booksUnit ? value?.offeredAmount : null,
+            feeUid: service?.booksUnit ? value?.feeUid : null,
           },
           successFn: (res: any) => application$.next(res?.data),
         });
