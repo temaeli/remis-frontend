@@ -153,6 +153,21 @@ export const APP_ROUTES: TypedRoutes = [
   },
 
   {
+    path: 'inspections',
+    title: 'Inspections',
+    loadComponent: () => import('./routes/inspections/inspections').then((m) => m.Inspections),
+    canActivate: [externalUserGuard, permissionGuard],
+    data: {
+      isMenu: true,
+      icon: 'inspect',
+      visibleFor: ['internal'],
+      // Anyone who may read inspections, as on NEMC-MP; the panels inside carry their own.
+      permissions: ['ROLE_VIEW_ALL_INSPECTION', 'ROLE_VIEW_INSPECTION'],
+    },
+    loadChildren: () => import('./routes/inspections/inspections.routes'),
+  },
+
+  {
     path: 'billing',
     title: 'Billing',
     loadComponent: () => import('./routes/billing/billing').then((m) => m.Billing),
