@@ -6,6 +6,7 @@ import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constan
 import { ContentParameter } from '@shared/components/view-component/view-interface';
 import { entityLinkPanels, EntityLinkConfig } from '@shared/lookup';
 import { partyColumn, partyField } from '@routes/settings/party-links';
+import { paymentTypeField } from '@routes/settings/fee-types';
 import { addFindingBtn } from './inspection/inspection-findings';
 import { addItemBtn } from './inspection/inspection-items';
 
@@ -1242,6 +1243,7 @@ const UNIT_LINKS: EntityLinkConfig[] = [
     icon: 'receipt',
     permission: 'UNIT_FEE',
     optionsQuery: ALL_FEE,
+    extraFields: [paymentTypeField()],
   },
   {
     entity: 'UnitGfsCode',
@@ -2550,6 +2552,7 @@ const LINKS_BY_RECORD: Record<string, EntityLinkConfig[]> = {
       icon: 'domain',
       permission: 'UNIT_FEE',
       optionsQuery: ALL_UNIT,
+      extraFields: [paymentTypeField()],
     },
   ],
   GfsCode: [

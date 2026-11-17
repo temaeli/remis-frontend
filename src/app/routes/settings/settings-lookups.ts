@@ -62,6 +62,7 @@ import { CORE_ATTACHMENT, coreAttachmentPanels } from './attachment-lookups';
 import { bioDataTypeColumn, bioDataTypeField, localField, mobileNumberField } from './party-types';
 import { gracePeriodBillSettingsPanel, renewBillSettingsPanel } from './grace-period-bill-settings';
 import { billPayOptionStatusesPanel } from './bill-pay-option-statuses';
+import { FEE_TYPE_OPTIONS, feeTypeLabel } from './fee-types';
 import { recordLinkPanels } from '@routes/unit-management/unit-links';
 import { checklistTypeColumn, checklistTypeField, DEFAULT_CHECKLIST_TYPE } from './checklist-types';
 import {
@@ -3900,6 +3901,7 @@ export const FEE = defineLookup({
   amount
   renewable
   paymentGracePeriodSeconds
+  feeType
   minimumPayment {
     id
     uid: id
@@ -3908,6 +3910,16 @@ export const FEE = defineLookup({
 `,
   extraFields: [
     amountField('amount', 'Amount'),
+    {
+      key: 'feeType',
+      label: 'Fee Type',
+      hint: 'What kind of fee this is',
+      type: FieldType.select,
+      options: FEE_TYPE_OPTIONS,
+      value: 'PRODUCT_FEE',
+      validations: [VALIDATOR_REQUIRED],
+      class: 'col-span-full',
+    },
     {
       key: 'minimumPaymentUid',
       label: 'Minimum Payment',
@@ -3942,6 +3954,7 @@ export const FEE = defineLookup({
   ],
   extraColumns: [
     'amount',
+    { field: 'feeType', header: 'Fee Type', valueFn: (row) => feeTypeLabel(row?.feeType) },
     { field: 'minimumPayment', valueFn: (row) => row?.minimumPayment?.name },
     { field: 'paymentGracePeriodSeconds', header: 'Grace Period (s)' },
     { field: 'renewable', header: 'Renewable', valueFn: (row) => (row?.renewable ? 'Yes' : 'No') },
