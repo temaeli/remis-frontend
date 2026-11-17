@@ -1643,22 +1643,34 @@ button:focus-visible {
   color: var(--ink);
 }
 
-.uc-apply {
-  cursor: pointer;
-  border: none;
-}
-
+/* View and Apply side by side, on one row, the same height. */
 .uc-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 10px;
-  align-items: center;
+  align-items: stretch;
   margin-top: auto;
 }
 
-.uc-view {
+.uc-actions button {
+  justify-content: center;
+  padding: 11px 16px;
+  font-size: 14px;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.uc-apply {
+  flex: 1 1 auto;
+  border: none;
+}
+
+.uc-view {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
   background: none;
+  border: 1.5px solid var(--ink);
 }
 
 .uc-view.on {
