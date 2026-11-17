@@ -27,6 +27,7 @@ import { FLOOR } from './project-setting-lookups';
 import { UNIT_PROCESS_LINK } from './grade-process-links';
 import { unitLocksPanel } from './unit-locks';
 import { unitStatusHistoryPanel } from './status-history';
+import { UNIT_TYPE_OPTIONS, unitTypeLabel } from './unit-types';
 
 /**
  * The unit's own configuration — `modules.setting.unit` on the backend, paired
@@ -126,11 +127,21 @@ export const UNIT = defineLookup({
   area
   netArea
   grossArea
+  unitType
   floor {
     ${lookupRefGqlFields}
   }
 `,
   extraFields: [
+    {
+      key: 'unitType',
+      label: 'Unit Type',
+      hint: 'What kind of unit this is',
+      type: FieldType.select,
+      options: UNIT_TYPE_OPTIONS,
+      validations: [VALIDATOR_REQUIRED],
+      class: 'col-span-full',
+    },
     decimalField('area', 'Area', undefined, UNIT_AREA_DECIMALS),
     // Enforced on save: the units of a floor may not between them claim more
     // net area than the floor has.
@@ -162,7 +173,13 @@ export const UNIT = defineLookup({
   summary: UnitSummaryComponent,
   // No status: `units` no longer carries one. The statuses a unit has taken are
   // Unit Status Records, under Unit Management.
-  extraColumns: ['area', 'netArea as Net', 'grossArea as Gross', 'floor.name as Floor'],
+  extraColumns: [
+    { field: 'unitType', header: 'Type', valueFn: (row) => unitTypeLabel(row?.unitType) },
+    'area',
+    'netArea as Net',
+    'grossArea as Gross',
+    'floor.name as Floor',
+  ],
   toModel: (data) => ({ floorUid: data?.floor?.id }),
   // Reserve, book, lease, inspect and the rest, from the unit itself: one short
   // form each, saved and linked to the unit in one go.

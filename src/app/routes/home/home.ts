@@ -25,6 +25,7 @@ import {
   PublishedUnitsService,
   rememberUnitToApplyFor,
 } from './published-units';
+import { unitTypeLabel } from '@routes/settings/unit-types';
 
 interface UnitLayout {
   x: number;
@@ -202,6 +203,7 @@ export class Home implements AfterViewInit, OnDestroy {
   // ---- Look inside: the building of a published unit, floor by floor ----
 
   readonly unitStatusMeta = UNIT_STATUS_META;
+  readonly unitTypeLabel = unitTypeLabel;
   readonly unitStatuses = Object.keys(UNIT_STATUS_META) as PublicUnitStatus[];
 
   /** The listing the view was opened from. */
