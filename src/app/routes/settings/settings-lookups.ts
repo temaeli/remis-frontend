@@ -1359,6 +1359,9 @@ export enum GepgEndPointType {
   NAPA_GET_COUNCIL_BY_DISTRICT_RESPONSE = 'NAPA_GET_COUNCIL_BY_DISTRICT_RESPONSE',
   NAPA_GET_WARDS_BY_COUNCIL_RESPONSE = 'NAPA_GET_WARDS_BY_COUNCIL_RESPONSE',
   NAPA_GET_VILLAGES_BY_WARD_RESPONSE = 'NAPA_GET_VILLAGES_BY_WARD_RESPONSE',
+  // GePG push to pay (DBA, 2026-11-17).
+  GEPG_PUSH_TO_PAY_REQUEST = 'GEPG_PUSH_TO_PAY_REQUEST',
+  GEPG_PUSH_TO_PAY_RESPONSE = 'GEPG_PUSH_TO_PAY_RESPONSE',
 }
 
 export const GEPG_END_POINT_TYPE_OPTIONS: Option[] = Object.values(GepgEndPointType).map(
@@ -1527,6 +1530,22 @@ export const HEADERS_FOR_CN_REUSE = defineLookup({
   baseFields: gepgHeaderFields(
     'The operation a control number reuse announces, e.g. reusebill.sp.in',
   ),
+  baseColumns: gepgHeaderColumns,
+});
+
+/** gepg_push_to_pay_request_header (DBA, 2026-11-17): the same three headers, for push to pay. */
+export const GEPG_PUSH_TO_PAY_REQUEST_HEADER = defineLookup({
+  slug: 'gepg-push-to-pay-request-header',
+  entity: 'GepgPushToPayRequestHeader',
+  entityPlural: 'GepgPushToPayRequestHeaders',
+  permission: 'GEPG_PUSH_TO_PAY_REQUEST_HEADER',
+  label: 'GePG Push to Pay Headers',
+  pluralLabel: 'GePG Push to Pay Headers',
+  subtitle: 'What a push to pay request announces itself as',
+  icon: 'loop_alt',
+  nameKey: 'gepgCom',
+  descriptiveGqlFields: gepgHeaderGqlFields,
+  baseFields: gepgHeaderFields('The operation a push to pay request announces'),
   baseColumns: gepgHeaderColumns,
 });
 
@@ -4983,6 +5002,7 @@ export const BILLING_LOOKUPS: LookupModule[] = [
   HEADERS_FOR_NORMAL_BILL,
   HEADERS_FOR_BILL_CHANGE,
   HEADERS_FOR_CN_REUSE,
+  GEPG_PUSH_TO_PAY_REQUEST_HEADER,
   CODE,
   CODE_STATUS,
   GFS_CODE,
