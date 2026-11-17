@@ -12,6 +12,8 @@ import {
   SearchTable,
   statusLabel,
 } from '../billing/billing-search/billing-search.config';
+import { paymentTypeLabel } from '@routes/settings/fee-types';
+
 import { priorityLabel } from './priorities';
 
 /**
@@ -33,6 +35,7 @@ const OPTIONS: Record<string, DocumentNode> = {
   subcategories: gql`query allSubcategories { allSubcategories { ${named} } }`,
   positions: gql`query allPositions { allPositions { ${named} } }`,
   currencies: gql`query allCurrencies { allCurrencies { ${named} } }`,
+  fees: gql`query allFees { allFees { ${named} } }`,
 };
 
 /**
@@ -328,7 +331,63 @@ const UNIT_STATUSES: SearchTable = {
   ],
 };
 
-/** The nine tables, in the order the page offers them. */
+const UNIT_PROJECTS: SearchTable = {
+  key: 'unit-projects',
+  label: 'Unit Projects',
+  permissions: ['ROLE_VIEW_ALL_UNIT_PROJECT', 'ROLE_VIEW_UNIT_PROJECT'],
+  ...queries(
+    'unitProjectsBy',
+    'countUnitProjectsBy',
+    'UnitProjectSearchField',
+    `id
+    uid: id
+    unit { ${ref} assignedNumber }
+    project { ${ref} assignedNumber }`,
+  ),
+  columns: [
+    { value: 'ID', label: 'Link id', kind: 'uuid' },
+    { value: 'UNIT', label: 'Unit', kind: 'uuid', options: 'units' },
+    { value: 'PROJECT', label: 'Project', kind: 'uuid', options: 'projects' },
+  ],
+  keyColumns: [
+    'index',
+    'project.assignedNumber as Project Number',
+    'project.name as Project',
+    'unit.assignedNumber as Unit Number',
+    'unit.name as Unit',
+  ],
+};
+
+const UNIT_FEES: SearchTable = {
+  key: 'unit-fees',
+  label: 'Unit Fees',
+  permissions: ['ROLE_VIEW_ALL_UNIT_FEE', 'ROLE_VIEW_UNIT_FEE'],
+  ...queries(
+    'unitFeesBy',
+    'countUnitFeesBy',
+    'UnitFeeSearchField',
+    `id
+    uid: id
+    paymentType
+    unit { ${ref} assignedNumber }
+    fee { ${ref} amount }`,
+  ),
+  columns: [
+    { value: 'ID', label: 'Link id', kind: 'uuid' },
+    { value: 'UNIT', label: 'Unit', kind: 'uuid', options: 'units' },
+    { value: 'FEE', label: 'Fee', kind: 'uuid', options: 'fees' },
+  ],
+  keyColumns: [
+    'index',
+    'unit.assignedNumber as Unit Number',
+    'unit.name as Unit',
+    'fee.name as Fee',
+    { field: 'fee.amount', header: 'Amount', valueFn: (r) => money(r?.fee?.amount) },
+    { field: 'paymentType', header: 'Payment', valueFn: (r) => paymentTypeLabel(r?.paymentType) },
+  ],
+};
+
+/** The eleven tables, in the order the page offers them. */
 export const PROJECT_SEARCH_TABLES: SearchTable[] = [
   PROJECTS,
   PROJECT_PEOPLE,
@@ -339,11 +398,13 @@ export const PROJECT_SEARCH_TABLES: SearchTable[] = [
   TASK_EXPENSES,
   TASK_STATUSES,
   UNIT_STATUSES,
+  UNIT_PROJECTS,
+  UNIT_FEES,
 ];
 
 export const PROJECT_SEARCH_PAGE: SearchPage = {
   title: 'Project Search',
-  subtitle: 'Find projects, team members, statuses, priorities and expenses by any one column',
+  subtitle: 'Find projects, team members, statuses, priorities, expenses and unit links by any one column',
   tables: PROJECT_SEARCH_TABLES,
   options: OPTIONS,
 };
