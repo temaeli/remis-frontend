@@ -51,6 +51,17 @@ export class AuthService implements OnDestroy {
 
   ngOnDestroy = () => this.subscriptions.unsubscribe();
 
+  /**
+   * Forgets the signed-in user held in memory. Clearing the token alone left
+   * `user$` and `userType()` on the old user after logout, so the guards still
+   * took an external user's Home to /portal, which then failed with no token
+   * until the page was refreshed.
+   */
+  private clearUser(): void {
+    this.user$.next({});
+    this.userSignal.set({});
+  }
+
   constructor(
     private tokenService: TokenService,
     private http: HttpClient,
@@ -66,7 +77,7 @@ export class AuthService implements OnDestroy {
   login(creds: LoginCredentials): Observable<any> {
     localStorage.clear();
 
-    this.user$.next({});
+    this.clearUser();
     this.tokenService.clear();
 
     const headers = new HttpHeaders({
@@ -273,7 +284,9 @@ export class AuthService implements OnDestroy {
   logout() {
     const logout = (response: any) => {
       this.tokenService.clear();
+      this.clearUser();
       this.permissionsService.flushPermissions();
+      this.rolesService.flushRoles();
       localStorage.clear();
       this.router.navigateByUrl('/auth/login');
       return true;
