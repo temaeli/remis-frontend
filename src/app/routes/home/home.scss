@@ -1644,8 +1644,138 @@ button:focus-visible {
 }
 
 .uc-apply {
-  align-self: flex-start;
-  margin-top: auto;
   cursor: pointer;
   border: none;
+}
+
+.uc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: auto;
+}
+
+.uc-view {
+  cursor: pointer;
+  background: none;
+}
+
+.uc-view.on {
+  color: var(--whi-blue);
+  border-color: var(--whi-blue);
+}
+
+/* Look inside — the building of a published unit, floor by floor. */
+.unit-view {
+  margin-top: 32px;
+  scroll-margin-top: 90px;
+}
+
+.unit-view .uc-desc {
+  margin-bottom: 14px;
+}
+
+.view-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.unit-view .exp-panel.open {
+  max-height: none;
+  padding-top: 0;
+  margin-top: 0;
+  border-top: 0;
+}
+
+.view-bldg g.floor-grp:focus-visible {
+  outline: none;
+}
+
+.view-bldg g.floor-grp:focus-visible rect.floor {
+  stroke: var(--whi-green);
+  stroke-width: 2.6;
+}
+
+.floorplan-svg g[role='button'] {
+  cursor: pointer;
+}
+
+.floorplan-svg g[role='button']:focus-visible {
+  outline: none;
+}
+
+.floorplan-svg g[role='button']:focus-visible .u-cell {
+  stroke-width: 3;
+}
+
+.u-occ {
+  fill: rgba(20, 72, 122, 0.12);
+  stroke: var(--whi-blue);
+}
+
+.u-off {
+  fill: rgba(67, 90, 112, 0.08);
+  stroke: #8a99a8;
+  stroke-dasharray: 4 3;
+}
+
+.u-cell.subject {
+  stroke-width: 2.6;
+}
+
+.st-occ {
+  color: var(--whi-blue);
+  background: rgba(20, 72, 122, 0.12);
+}
+
+.st-off {
+  color: var(--ink-soft);
+  background: rgba(67, 90, 112, 0.1);
+}
+
+.legend .lg-u-avail i {
+  background: rgba(42, 156, 102, 0.14);
+  border-color: var(--whi-green);
+}
+
+.legend .lg-u-resv i {
+  background: rgba(195, 154, 61, 0.16);
+  border-color: var(--gold);
+}
+
+.legend .lg-u-sold i {
+  background: rgba(138, 42, 47, 0.13);
+  border-color: var(--seal);
+}
+
+.legend .lg-u-occ i {
+  background: rgba(20, 72, 122, 0.12);
+  border-color: var(--whi-blue);
+}
+
+.legend .lg-u-off i {
+  background: rgba(67, 90, 112, 0.08);
+  border-color: #8a99a8;
+  border-style: dashed;
+}
+
+.ud-apply {
+  align-self: flex-start;
+  margin: 4px 16px 16px;
+  cursor: pointer;
+  border: none;
+}
+
+.ud-note {
+  margin: 4px 16px 16px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+@media (width <= 920px) {
+  .view-grid {
+    grid-template-columns: 1fr;
+  }
 }

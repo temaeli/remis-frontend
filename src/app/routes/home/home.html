@@ -289,12 +289,202 @@
                 <div><dt>Listed</dt><dd>{{ listedOn(u.publishedAt) }}</dd></div>
               }
             </dl>
-            <button type="button" class="btn-primary uc-apply" (click)="apply(u)" [attr.aria-label]="'Apply for unit ' + u.name">
-              Apply for this unit &rarr;
-            </button>
+            <div class="uc-actions">
+              <button
+                type="button"
+                class="btn-ghost uc-view"
+                [class.on]="viewing()?.uid === u.uid"
+                (click)="view(u)"
+                [attr.aria-label]="'View unit ' + u.name + ' in its building'"
+              >
+                View
+              </button>
+              <button type="button" class="btn-primary uc-apply" (click)="apply(u)" [attr.aria-label]="'Apply for unit ' + u.name">
+                Apply for this unit &rarr;
+              </button>
+            </div>
           </li>
         }
       </ul>
+    }
+
+    <!-- LOOK INSIDE — the building of the unit chosen above, live from REMIS -->
+    @if (viewing(); as chosen) {
+      <div class="doc unit-view" id="unitView" aria-live="polite">
+        <div class="doc-head">
+          <div>
+            <h3>{{ building()?.building || chosen.building || 'Building' }} &mdash; Unit {{ chosen.name }}</h3>
+            <span class="sheet">
+              @if (building()?.buildingNumber) {
+                {{ building()?.buildingNumber }} &middot;
+              }
+              BUILDING ELEVATION &amp; FLOOR PLAN
+            </span>
+          </div>
+          <button type="button" class="exp-close" (click)="closeView()">&times; Close</button>
+        </div>
+
+        @if (buildingLoading()) {
+          <p class="market-note" role="status">Opening the building&hellip;</p>
+        } @else if (buildingFailed() || !building()) {
+          <p class="market-note" role="status">This building could not be opened. The unit may have just left the market.</p>
+        } @else if (building(); as b) {
+          @if (b.buildingDescription && b.buildingDescription !== b.building) {
+            <p class="uc-desc">{{ b.buildingDescription }}</p>
+          }
+          <div class="view-grid">
+            <!-- BUILDING ELEVATION — one storey per real floor -->
+            <div class="explorer">
+              <svg class="canvas view-bldg" viewBox="0 0 340 230" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Floors of the building">
+                <line x1="20" [attr.y1]="206" x2="320" [attr.y2]="206" stroke="#435a70" stroke-width="1.4" />
+                <path [attr.d]="'M88 ' + roofY() + ' L170 ' + (roofY() - 24) + ' L252 ' + roofY()" fill="none" stroke="#1c7a4d" stroke-width="1.8" />
+                @for (s of storeys(); track s.floor.uid; let top = $last) {
+                  <g
+                    class="floor-grp"
+                    [class.active]="selectedFloorUid() === s.floor.uid"
+                    tabindex="0"
+                    role="button"
+                    [attr.aria-label]="s.floor.name + ', ' + floorSummary(s.floor)"
+                    (click)="openStorey(s.floor)"
+                    (keydown)="onStoreyKey($event, s.floor)"
+                  >
+                    <rect class="floorfill" x="96" [attr.y]="s.y" width="148" [attr.height]="s.h" />
+                    <rect class="floor" x="96" [attr.y]="s.y" width="148" [attr.height]="s.h" fill="none" stroke="#14487a" stroke-width="1.6" />
+                    @if (s.h >= 14) {
+                      <g fill="#cfe0ee" stroke="#14487a" stroke-width="0.8">
+                        <rect x="110" [attr.y]="s.y + s.h * 0.25" width="16" [attr.height]="s.h * 0.48" />
+                        <rect x="138" [attr.y]="s.y + s.h * 0.25" width="16" [attr.height]="s.h * 0.48" />
+                        <rect x="186" [attr.y]="s.y + s.h * 0.25" width="16" [attr.height]="s.h * 0.48" />
+                        <rect x="214" [attr.y]="s.y + s.h * 0.25" width="16" [attr.height]="s.h * 0.48" />
+                      </g>
+                    }
+                    @if (s.available) {
+                      <circle cx="88" [attr.cy]="s.y + s.h / 2" r="3" fill="#2a9c66" />
+                    }
+                    @if (s.hasSubject) {
+                      <path [attr.d]="'M62 ' + (s.y + s.h / 2 - 5) + ' l9 5 l-9 5 z'" fill="#c39a3d" />
+                    }
+                  </g>
+                  <line x1="256" [attr.y1]="s.y + s.h" x2="272" [attr.y2]="s.y + s.h" stroke="#c39a3d" stroke-width="1" />
+                  @if (top) {
+                    <line x1="256" [attr.y1]="s.y" x2="272" [attr.y2]="s.y" stroke="#c39a3d" stroke-width="1" />
+                  }
+                  @if (s.h >= 9) {
+                    <text x="278" [attr.y]="s.y + s.h / 2 + 3" font-family="JetBrains Mono, monospace" font-size="8" fill="#435a70">{{ s.code }}</text>
+                  }
+                }
+                <text x="170" y="224" font-family="JetBrains Mono, monospace" font-size="8" fill="#435a70" text-anchor="middle">
+                  {{ b.floors.length }} {{ b.floors.length === 1 ? 'STOREY' : 'STOREYS' }} &middot; {{ b.unitCount }} {{ b.unitCount === 1 ? 'UNIT' : 'UNITS' }}
+                </text>
+              </svg>
+              <div class="explore-hint">Click a floor to look inside &middot; &#9656; this unit&rsquo;s floor</div>
+            </div>
+
+            <!-- FLOOR PLAN + UNIT RECORD -->
+            <div class="exp-panel open">
+              @if (selectedFloor(); as level) {
+                <div class="exp-head">
+                  <div class="lvl-name">{{ level.name }} <span>{{ floorSummary(level) }}</span></div>
+                </div>
+                <div class="exp-body">
+                  <div>
+                    @if (level.units.length) {
+                      <svg class="floorplan-svg" [attr.viewBox]="'0 0 320 ' + floorPlan().height" xmlns="http://www.w3.org/2000/svg" role="group" [attr.aria-label]="'Units on ' + level.name">
+                        <rect x="8" y="8" width="304" [attr.height]="floorPlan().height - 16" fill="none" stroke="#14487a" stroke-width="2" />
+                        @for (c of floorPlan().cells; track c.unit.uid) {
+                          <g
+                            tabindex="0"
+                            role="button"
+                            [attr.aria-label]="'Unit ' + c.unit.name + ', ' + unitStatusMeta[c.unit.status].label"
+                            (click)="selectFloorUnit(c.unit)"
+                            (keydown)="onUnitKey($event, c.unit)"
+                          >
+                            <rect
+                              [attr.x]="c.x"
+                              [attr.y]="c.y"
+                              [attr.width]="c.w"
+                              [attr.height]="c.h"
+                              rx="2"
+                              stroke-width="1.6"
+                              [class]="'u-cell ' + unitStatusMeta[c.unit.status].cls"
+                              [class.sel]="selectedUnitUid() === c.unit.uid"
+                              [class.subject]="c.unit.subject"
+                            />
+                            <text [attr.x]="c.x + 8" [attr.y]="c.y + 18" font-family="Fraunces, serif" font-size="13" font-weight="600" fill="#0f2438" style="pointer-events: none">
+                              {{ cellLabel(c.unit, c.w) }}
+                            </text>
+                            @if (c.unit.area) {
+                              <text [attr.x]="c.x + 8" [attr.y]="c.y + 33" font-family="JetBrains Mono, monospace" font-size="7" fill="#435a70" style="pointer-events: none">
+                                {{ c.unit.area }} m&sup2;
+                              </text>
+                            }
+                            <text [attr.x]="c.x + c.w - 6" [attr.y]="c.y + c.h - 8" font-family="JetBrains Mono, monospace" font-size="7" fill="#435a70" text-anchor="end" style="pointer-events: none">
+                              {{ c.unit.subject ? '★ ' : '' }}{{ unitStatusMeta[c.unit.status].label }}
+                            </text>
+                          </g>
+                        }
+                      </svg>
+                    } @else {
+                      <div class="ud-empty">No units are recorded on this floor.</div>
+                    }
+                    <div class="legend">
+                      @for (st of unitStatuses; track st) {
+                        <span [class]="'lg-' + unitStatusMeta[st].cls"><i></i>{{ unitStatusMeta[st].label }}</span>
+                      }
+                    </div>
+                  </div>
+
+                  <div class="unit-detail">
+                    @if (selectedFloorUnit(); as u) {
+                      <div class="ud-top">
+                        <div>
+                          <h5>Unit {{ u.name }}</h5>
+                          <div class="ud-sub">
+                            {{ level.name }}
+                            @if (b.building) {
+                              &middot; {{ b.building }}
+                            }
+                          </div>
+                        </div>
+                        <span class="ud-status" [class]="'ud-status ' + unitStatusMeta[u.status].pill">{{ unitStatusMeta[u.status].label }}</span>
+                      </div>
+                      <div class="ud-rows">
+                        @if (u.assignedNumber) {
+                          <div class="ud-row"><span class="k">Number</span><span class="v">{{ u.assignedNumber }}</span></div>
+                        }
+                        @if (u.description && u.description !== u.name) {
+                          <div class="ud-row"><span class="k">Type</span><span class="v">{{ u.description }}</span></div>
+                        }
+                        <div class="ud-row"><span class="k">Area</span><span class="v">{{ area(u.area) }}</span></div>
+                        <div class="ud-row"><span class="k">Net area</span><span class="v">{{ area(u.netArea) }}</span></div>
+                        <div class="ud-row"><span class="k">Gross area</span><span class="v">{{ area(u.grossArea) }}</span></div>
+                        @if (u.status === 'AVAILABLE') {
+                          <div class="ud-row"><span class="k">Price</span><span class="v">{{ feePrice(u.fees) }}</span></div>
+                          <div class="ud-row"><span class="k">Fees</span><span class="v">{{ feeNames(u.fees) }}</span></div>
+                        }
+                      </div>
+                      @if (u.status === 'AVAILABLE') {
+                        <button type="button" class="btn-primary ud-apply" (click)="apply(u)" [attr.aria-label]="'Apply for unit ' + u.name">
+                          Apply for this unit &rarr;
+                        </button>
+                      } @else {
+                        <p class="ud-note">This unit is not open for applications.</p>
+                      }
+                    } @else {
+                      <div class="ud-empty">
+                        Select a unit on the plan to see its record.
+                        <span>Type &middot; size &middot; price &middot; status</span>
+                      </div>
+                    }
+                  </div>
+                </div>
+              } @else {
+                <div class="ud-empty">This building has no floors recorded yet.</div>
+              }
+            </div>
+          </div>
+        }
+      </div>
     }
   </div>
 </section>
