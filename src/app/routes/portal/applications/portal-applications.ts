@@ -14,6 +14,7 @@ import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constan
 import { getDisplayName, navigateRelativeTo } from '@shared/components/view-component/view.helpers';
 import { responseGqlFields } from '@shared/fetch/graphql.constants';
 import { takeUnitToApplyFor } from '@routes/home/published-units';
+import { unitTypeLabel } from '@routes/settings/unit-types';
 import { Application, MY_APPLICATIONS, statusClass } from './portal-application.shared';
 
 /** A service open for applications: an approved workflow. */
@@ -30,13 +31,48 @@ interface ApplicationService {
   reservesUnit?: boolean;
 }
 
-/** A unit open for applications (its current status is AVAILABLE). */
+/** A unit open for applications (published, or its current status is AVAILABLE). */
 interface ApplicationUnit {
   id: string;
   name: string;
   assignedNumber?: string;
   area?: number;
+  unitType?: string;
 }
+
+/** A project with units open for applications: the first thing an applicant chooses. */
+interface ApplicationProject {
+  id: string;
+  name: string;
+  assignedNumber?: string;
+  units: number;
+}
+
+/** A unit type with units open for applications in the chosen project. */
+interface ApplicationUnitTypeOption {
+  unitType: string;
+  units: number;
+}
+
+const APPLICATION_PROJECTS = gql`
+  query applicationProjects {
+    applicationProjects {
+      id
+      name
+      assignedNumber
+      units
+    }
+  }
+`;
+
+const APPLICATION_UNIT_TYPES = gql`
+  query applicationUnitTypes($projectUid: String) {
+    applicationUnitTypes(projectUid: $projectUid) {
+      unitType
+      units
+    }
+  }
+`;
 
 const APPLICATION_SERVICES = gql`
   query applicationServices($feedback: Boolean) {
@@ -53,12 +89,13 @@ const APPLICATION_SERVICES = gql`
 `;
 
 const APPLICATION_UNITS = gql`
-  query applicationUnits {
-    applicationUnits {
+  query applicationUnits($projectUid: String, $unitType: UnitType) {
+    applicationUnits(projectUid: $projectUid, unitType: $unitType) {
       id
       name
       assignedNumber
       area
+      unitType
     }
   }
 `;
@@ -111,10 +148,10 @@ const application$ = new Subject<Application | undefined>();
 
 /**
  * The external user's applications, in the same table as the staff lists. Apply
- * opens a modal where they pick a service and describe what they want. For a
- * service about a unit (rent, lease, hire, buy, reserve) they also choose an
- * available unit, and for buying one of the fees set on that unit — chosen from
- * a list, not typed; the backend links the unit and reserves or books it.
+ * opens a modal where they choose, in turn, the project, the unit type, the
+ * unit, one of the fees set on it, and the service (rent, lease, hire, buy,
+ * reserve), then describe what they want; the backend links the unit and
+ * reserves or books it.
  *
  * {@link PortalComplaints} is the same page for complaints and other feedback.
  */
@@ -215,25 +252,89 @@ export class PortalApplications extends BaseComponent implements OnInit {
       void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
     }
     // After the page has drawn, so the modal does not open mid-render.
-    setTimeout(() => this.openApplyModal(unitUid));
+    setTimeout(() => void this.openApplyModal(unitUid));
   }
 
-  protected openApplyModal(unitUid?: string): void {
+  /**
+   * Applying for a service, in the order the applicant thinks of it: the
+   * project, the kind of unit, the unit, its fee, and then the service. Each
+   * list follows the choice above it. Complaints and feedback ask only for
+   * the type and the text.
+   */
+  protected async openApplyModal(unitUid?: string): Promise<void> {
     const chosen = (id: unknown) => this.services.get(String(id ?? ''));
-    // The fee list follows the unit chosen: its query reads this, and re-runs
-    // whenever it changes.
-    const unitUid$ = new BehaviorSubject<string | null>(unitUid ?? null);
+    // A unit chosen on the home page: find its project and type, so the form
+    // opens with all three filled in.
+    const place = unitUid && !this.feedback ? await this.placeOf(unitUid) : null;
+    const preset = place ? { ...place, unitUid } : {};
+
+    // Each list re-runs its query when the choice it follows changes.
+    const projectUid$ = new BehaviorSubject<string | null>(place?.projectUid ?? null);
+    const unitType$ = new BehaviorSubject<string | null>(place?.unitType ?? null);
+    const unitUid$ = new BehaviorSubject<string | null>(place ? unitUid! : null);
+
+    const clear = (form: FormGroup | undefined, ...keys: string[]) =>
+      keys.forEach((key) => form?.get(key)?.setValue(null));
+
     const unitFields: FieldConfig[] = this.feedback
       ? []
       : [
           {
-            key: 'unitUid',
-            label: 'Unit',
-            hint: 'Only units on the market (published) or available are listed',
+            key: 'projectUid',
+            label: 'Project',
+            hint: 'Projects with units you can apply for',
             type: FieldType.select,
             optionsVariables: {
               valueKey: 'id',
-              fetchParameter: { query: APPLICATION_UNITS },
+              fetchParameter: { query: APPLICATION_PROJECTS },
+              mapFunction: (project: ApplicationProject) => ({
+                ...project,
+                label: `${project.name} (${project.units} ${project.units === 1 ? 'unit' : 'units'})`,
+                value: project.id,
+              }),
+            },
+            validations: [VALIDATOR_REQUIRED],
+            onChange: (value: unknown, form?: FormGroup) => {
+              clear(form, 'unitType', 'unitUid', 'feeUid');
+              projectUid$.next(value ? String(value) : null);
+            },
+            class: 'col-span-full',
+          },
+          {
+            key: 'unitType',
+            label: 'Unit Type',
+            hint: 'The kinds of unit open in the project you chose',
+            type: FieldType.select,
+            optionsVariables: {
+              valueKey: 'unitType',
+              fetchParameter: {
+                query: APPLICATION_UNIT_TYPES,
+                variables: { projectUid: projectUid$ },
+              },
+              mapFunction: (option: ApplicationUnitTypeOption) => ({
+                ...option,
+                label: `${unitTypeLabel(option.unitType)} (${option.units})`,
+                value: option.unitType,
+              }),
+            },
+            validations: [VALIDATOR_REQUIRED],
+            onChange: (value: unknown, form?: FormGroup) => {
+              clear(form, 'unitUid', 'feeUid');
+              unitType$.next(value ? String(value) : null);
+            },
+            class: 'col-span-full',
+          },
+          {
+            key: 'unitUid',
+            label: 'Unit',
+            hint: 'Units of that type in the project, on the market or available',
+            type: FieldType.select,
+            optionsVariables: {
+              valueKey: 'id',
+              fetchParameter: {
+                query: APPLICATION_UNITS,
+                variables: { projectUid: projectUid$, unitType: unitType$ },
+              },
               mapFunction: (unit: ApplicationUnit) => ({
                 ...unit,
                 label: unit.assignedNumber ? `${unit.name} (${unit.assignedNumber})` : unit.name,
@@ -241,10 +342,9 @@ export class PortalApplications extends BaseComponent implements OnInit {
               }),
             },
             validations: [VALIDATOR_REQUIRED],
-            showWhen: [{ key: 'workflowDefinitionUid', checker: (id: unknown) => !!chosen(id)?.needsUnit }],
             onChange: (value: unknown, form?: FormGroup) => {
               // A fee chosen for another unit is not this unit's.
-              form?.get('feeUid')?.setValue(null);
+              clear(form, 'feeUid');
               unitUid$.next(value ? String(value) : null);
             },
             class: 'col-span-full',
@@ -252,7 +352,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
           {
             key: 'feeUid',
             label: 'Fee',
-            hint: 'The fees set on the unit you chose; the unit is booked for the one you pick',
+            hint: 'The fees set on the unit you chose',
             type: FieldType.select,
             optionsVariables: {
               valueKey: 'id',
@@ -264,34 +364,40 @@ export class PortalApplications extends BaseComponent implements OnInit {
               }),
             },
             validations: [VALIDATOR_REQUIRED],
-            showWhen: [{ key: 'workflowDefinitionUid', checker: (id: unknown) => !!chosen(id)?.booksUnit }],
             class: 'col-span-full',
           },
         ];
 
+    const serviceField: FieldConfig = {
+      key: 'workflowDefinitionUid',
+      label: this.serviceLabel,
+      hint: this.feedback
+        ? 'Choose what kind of feedback this is'
+        : 'The service you are applying for on this unit',
+      type: FieldType.select,
+      optionsVariables: {
+        valueKey: 'id',
+        fetchParameter: { query: APPLICATION_SERVICES, variables: { feedback: this.feedback } },
+        // A unit has been chosen, so only the services about a unit are offered.
+        filterFunction: this.feedback
+          ? undefined
+          : (option: ApplicationService) => !!option?.needsUnit,
+        mapFunction: (option: ApplicationService) => {
+          this.services.set(option.id, option);
+          return { ...option, label: option.name, value: option.id };
+        },
+      },
+      validations: [VALIDATOR_REQUIRED],
+      class: 'col-span-full',
+    };
+
     const formParameter: FormParameters = {
       title: this.modalTitle,
-      // A unit chosen on the home page comes filled in; the service is still chosen here.
-      model: unitUid ? { unitUid } : {},
+      model: preset,
       closeAction$: application$,
       fields: [
-        {
-          key: 'workflowDefinitionUid',
-          label: this.serviceLabel,
-          hint: this.feedback ? 'Choose what kind of feedback this is' : 'Choose what you are applying for',
-          type: FieldType.select,
-          optionsVariables: {
-            valueKey: 'id',
-            fetchParameter: { query: APPLICATION_SERVICES, variables: { feedback: this.feedback } },
-            mapFunction: (option: ApplicationService) => {
-              this.services.set(option.id, option);
-              return { ...option, label: option.name, value: option.id };
-            },
-          },
-          validations: [VALIDATOR_REQUIRED],
-          class: 'col-span-full',
-        },
         ...unitFields,
+        serviceField,
         {
           key: 'description',
           label: 'Description',
@@ -318,7 +424,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
             workflowDefinitionUid: value?.workflowDefinitionUid,
             description: value?.description,
             unitUid: service?.needsUnit ? value?.unitUid : null,
-            feeUid: service?.booksUnit ? value?.feeUid : null,
+            feeUid: service?.needsUnit ? value?.feeUid : null,
           },
           successFn: (res: any) => application$.next(res?.data),
         });
@@ -326,6 +432,31 @@ export class PortalApplications extends BaseComponent implements OnInit {
     };
 
     this.vs?.openModal(FormComponent, formParameter, '40%');
+  }
+
+  /**
+   * The project and unit type of a unit open for applications, found by asking
+   * each project for its units. Null when the unit is in no project or is no
+   * longer open; the form then opens empty.
+   */
+  private async placeOf(unitUid: string): Promise<{ projectUid: string; unitType: string } | null> {
+    const projects = await this.fs.fetch({
+      query: APPLICATION_PROJECTS,
+      list: true,
+      notifyError: false,
+    });
+    for (const project of (Array.isArray(projects) ? projects : []) as ApplicationProject[]) {
+      const units = await this.fs.fetch({
+        query: APPLICATION_UNITS,
+        variables: { projectUid: project.id },
+        list: true,
+        notifyError: false,
+      });
+      const list = (Array.isArray(units) ? units : []) as ApplicationUnit[];
+      const unit = list.find((u) => u.id === unitUid);
+      if (unit?.unitType) return { projectUid: project.id, unitType: unit.unitType };
+    }
+    return null;
   }
 
   protected async loadApplications(): Promise<void> {
