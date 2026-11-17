@@ -10,6 +10,7 @@ import { openPdfPopup } from '@shared/components/view-attachment/open-pdf-popup'
 import { AuthService } from '@routes/auth/auth.service';
 import { DESK_APPLICATION_BILLS } from '@routes/applications/application-desk.shared';
 import { payByCard } from '@routes/billing/card-payment/card-payment';
+import { openPushToPay } from '@routes/billing/push-to-pay/push-to-pay';
 import {
   BillPaper,
   PrintedBy,
@@ -109,6 +110,16 @@ import {
                     >
                       <mat-icon class="!w-4 !h-4 !text-base" aria-hidden="true">credit_card</mat-icon>
                       {{ payingByCard() ? 'Opening the card page...' : 'Pay by card' }}
+                    </button>
+                    <!-- Push to pay: GePG sends a payment prompt to the payer's phone. -->
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-semibold text-primary hover:bg-primary-50"
+                      matTooltip="Get a payment prompt on your phone"
+                      (click)="payByMobile(bill)"
+                    >
+                      <mat-icon class="!w-4 !h-4 !text-base" aria-hidden="true">phone_iphone</mat-icon>
+                      Pay by mobile
                     </button>
                   }
                   @if (bill.paid && bill.receipts?.length) {
@@ -265,6 +276,15 @@ export class PortalApplicationBills {
     this.payingByCard.set(true);
     const started = await payByCard(this.fs, bill.billDetailUid);
     if (!started) this.payingByCard.set(false);
+  }
+
+  /**
+   * Asks GePG to send a payment prompt to the payer's phone, offering the
+   * number on the bill. The bill shows as paid once they approve it.
+   */
+  payByMobile(bill: ApplicationBill): void {
+    if (!bill.billDetailUid) return;
+    openPushToPay(this.vs, this.fs, this.notify, bill.billDetailUid, bill.payerPhone);
   }
 
   /** The Government Bill, in the document popup. */

@@ -45,6 +45,7 @@ import {
   CardPaymentStatus,
   payByCard,
 } from './card-payment/card-payment';
+import { openPushToPay, PUSH_TO_PAY_START_PERMISSIONS } from './push-to-pay/push-to-pay';
 
 /** Staff paying a bill by card for someone else: the backend lets this role pay any bill. */
 const CARD_PAYMENT_START_PERMISSIONS = ['ROLE_CREATE_CARD_PAYMENT_SESSION'];
@@ -104,6 +105,7 @@ export class BillComponent extends BaseComponent implements OnInit {
     ),
     ...this.paperButtons(),
     this.payByCardButton(),
+    this.payByMobileButton(),
   ];
 
   /** The control number this bill is paid on, once GePG has issued one. */
@@ -265,6 +267,23 @@ export class BillComponent extends BaseComponent implements OnInit {
    * control number. The backend refuses, and says why, a bill that is already
    * paid, expired, or with a bank that takes no cards.
    */
+  /**
+   * Sends a GePG payment prompt to the payer's phone (Bill Payment Push), once
+   * the bill has a control number. The bill is paid when the payer approves it.
+   */
+  private payByMobileButton(): ActionButton {
+    return {
+      icon: 'phone_iphone',
+      label: 'Pay by Mobile',
+      toolTip: "Send a GePG payment prompt to the payer's phone",
+      permissions: PUSH_TO_PAY_START_PERMISSIONS,
+      hideFunction: () => !this.controlNumber,
+      click: () => {
+        if (this.billUid) openPushToPay(this.vs, this.fs, this.notify, this.billUid);
+      },
+    };
+  }
+
   private payByCardButton(): ActionButton {
     return {
       icon: 'credit_card',
