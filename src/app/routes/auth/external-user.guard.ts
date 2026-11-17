@@ -13,12 +13,18 @@ import { AuthService } from './auth.service';
 export const externalUserGuard = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  return auth.userType() === 'external' ? router.parseUrl('/portal') : true;
+  // Only a signed-in external user: someone who has logged out is not one,
+  // whatever the user held in memory still says.
+  return auth.check() && auth.userType() === 'external' ? router.parseUrl('/portal') : true;
 };
 
-/** The other way round: only external users open /portal; staff go to their modules. */
+/**
+ * The other way round: only external users open /portal; staff go to their
+ * modules, and someone not signed in goes to the login page.
+ */
 export const portalGuard = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
+  if (!auth.check()) return router.parseUrl('/auth/login');
   return auth.userType() === 'external' ? true : router.parseUrl('/staff-landing');
 };
