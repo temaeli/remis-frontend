@@ -4,8 +4,10 @@ import { Router } from '@angular/router';
 import { catchError, tap, throwError } from 'rxjs';
 import { TokenService } from 'app/routes/auth/token.service';
 
-// Routes that should NOT include the Authorization token
-const NON_TOKEN_ROUTES = ['auth/', '/auth', 'oauth/token', '/oauth/token'];
+// Routes that should NOT include the Authorization token. `/anonymous` is the
+// backend's public API (home page units, register, password reset): it needs no
+// sign-in, and a stale token sent to it is refused with 403.
+const NON_TOKEN_ROUTES = ['auth/', '/auth', 'oauth/token', '/oauth/token', '/anonymous/'];
 
 export function tokenInterceptor(req: HttpRequest<unknown>, next: HttpHandlerFn) {
   const tokenService = inject(TokenService);
