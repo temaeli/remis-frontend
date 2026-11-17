@@ -38,6 +38,16 @@ import {
   printGovernmentBill,
   printTransferForm,
 } from './bill-documents';
+import {
+  CARD_PAYMENT_SESSIONS_OF_BILL_HEADER,
+  CARD_PAYMENT_STATUS_LABELS,
+  CARD_PAYMENT_VIEW_ALL_PERMISSIONS,
+  CardPaymentStatus,
+  payByCard,
+} from './card-payment/card-payment';
+
+/** Staff paying a bill by card for someone else: the backend lets this role pay any bill. */
+const CARD_PAYMENT_START_PERMISSIONS = ['ROLE_CREATE_CARD_PAYMENT_SESSION'];
 
 /** Printing a bill shows nothing the screen does not, so it is gated like viewing one. */
 const BILL_PRINT_PERMISSIONS = ['ROLE_VIEW_ALL_BILL_DETAIL', 'ROLE_VIEW_BILL_DETAIL'];
@@ -93,6 +103,7 @@ export class BillComponent extends BaseComponent implements OnInit {
         : undefined,
     ),
     ...this.paperButtons(),
+    this.payByCardButton(),
   ];
 
   /** The control number this bill is paid on, once GePG has issued one. */
@@ -231,6 +242,41 @@ export class BillComponent extends BaseComponent implements OnInit {
     { field: 'finalBillItemEqvAmt', header: 'Final Equivalent' },
     'actions',
   ];
+
+  /**
+   * Every card payment attempt on the bill's header. An attempt is not a
+   * payment: a COMPLETED one has a row under Payments too, from GePG's advice.
+   */
+  cardPaymentColumns: GridKeyColumn[] = [
+    'index',
+    'reqId as Reference',
+    {
+      field: 'status',
+      header: 'Status',
+      valueFn: (row: any) =>
+        CARD_PAYMENT_STATUS_LABELS[row?.status as CardPaymentStatus] ?? row?.status ?? '—',
+    },
+    { field: 'createdAt', header: 'Started' },
+  ];
+
+  /**
+   * Pays the bill by card through GePG, for a payer at the counter or on the
+   * phone. Only once GePG has issued a control number: card payment pays a
+   * control number. The backend refuses, and says why, a bill that is already
+   * paid, expired, or with a bank that takes no cards.
+   */
+  private payByCardButton(): ActionButton {
+    return {
+      icon: 'credit_card',
+      label: 'Pay by Card',
+      toolTip: 'Pay this bill by Visa or Mastercard through GePG',
+      permissions: CARD_PAYMENT_START_PERMISSIONS,
+      hideFunction: () => !this.controlNumber,
+      click: () => {
+        if (this.billUid) void payByCard(this.fs, this.billUid);
+      },
+    };
+  }
 
   /**
    * The two papers the GePG guide has an institution hand a payer: the
@@ -452,6 +498,18 @@ export class BillComponent extends BaseComponent implements OnInit {
         actionButtons: [paymentViewBtnFrom(this)],
         fetchParameter: {
           query: PAYMENTS_OF_BILL_HEADER,
+          variables: { billHeaderUid: this.bill?.billHeader?.id },
+        },
+      },
+      {
+        type: 'table',
+        name: 'Card Payments',
+        label: 'Card Payments',
+        icon: 'credit_card',
+        permissions: CARD_PAYMENT_VIEW_ALL_PERMISSIONS,
+        keyColumns: this.cardPaymentColumns,
+        fetchParameter: {
+          query: CARD_PAYMENT_SESSIONS_OF_BILL_HEADER,
           variables: { billHeaderUid: this.bill?.billHeader?.id },
         },
       },

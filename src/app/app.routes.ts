@@ -1,6 +1,7 @@
 import { TypedRoutes } from '@core';
 import { externalUserGuard, portalGuard } from './routes/auth/external-user.guard';
 import { permissionGuard } from './routes/auth/permission.guard';
+import { signedInGuard } from './routes/auth/signed-in.guard';
 
 /**
  * Every module shell is loaded with `loadComponent`, never `component`. A shell
@@ -29,6 +30,17 @@ export const APP_ROUTES: TypedRoutes = [
           import('./routes/auth/register/reset/reset.component').then((m) => m.ResetComponent),
       },
     ],
+  },
+  // Where GePG sends a payer back after the card page (via the backend's
+  // /api/gepg/online/success|error). Staff and payers both land here, so it
+  // sits outside the staff shell and the portal. Its full address is the
+  // opg.result.page.url system setting.
+  {
+    path: 'card-payment',
+    title: 'Card Payment',
+    canActivate: [signedInGuard],
+    loadComponent: () =>
+      import('./routes/billing/card-payment/card-payment-result').then((m) => m.CardPaymentResult),
   },
   {
     path: 'staff-landing',

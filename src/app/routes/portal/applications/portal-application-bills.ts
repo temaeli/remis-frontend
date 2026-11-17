@@ -9,6 +9,7 @@ import { getDisplayName } from '@shared/components/view-component/view.helpers';
 import { openPdfPopup } from '@shared/components/view-attachment/open-pdf-popup';
 import { AuthService } from '@routes/auth/auth.service';
 import { DESK_APPLICATION_BILLS } from '@routes/applications/application-desk.shared';
+import { payByCard } from '@routes/billing/card-payment/card-payment';
 import {
   BillPaper,
   PrintedBy,
@@ -97,6 +98,19 @@ import {
                     <mat-icon class="!w-4 !h-4 !text-base" aria-hidden="true">description</mat-icon>
                     Bill
                   </button>
+                  <!-- Card payment: GePG's card page opens, then the result page brings the payer back. -->
+                  @if (!staff() && bill.controlNumber && !bill.paid && bill.billDetailUid) {
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-semibold text-primary hover:bg-primary-50 disabled:opacity-40"
+                      [disabled]="payingByCard()"
+                      matTooltip="Pay by Visa or Mastercard through GePG"
+                      (click)="payByCard(bill)"
+                    >
+                      <mat-icon class="!w-4 !h-4 !text-base" aria-hidden="true">credit_card</mat-icon>
+                      {{ payingByCard() ? 'Opening the card page...' : 'Pay by card' }}
+                    </button>
+                  }
                   @if (bill.paid && bill.receipts?.length) {
                     <button
                       type="button"
@@ -236,6 +250,21 @@ export class PortalApplicationBills {
 
   toggle(uid: string): void {
     this.open.update((current) => (current === uid ? null : uid));
+  }
+
+  /** While the card page is being opened: the button waits rather than opening it twice. */
+  readonly payingByCard = signal(false);
+
+  /**
+   * Pays the bill by card through GePG: opens GePG's card page, which sends the
+   * payer back to /card-payment. The applicant may pay their own bill; the
+   * backend explains a refusal (no card bank, expired, already paid).
+   */
+  async payByCard(bill: ApplicationBill): Promise<void> {
+    if (!bill.billDetailUid || this.payingByCard()) return;
+    this.payingByCard.set(true);
+    const started = await payByCard(this.fs, bill.billDetailUid);
+    if (!started) this.payingByCard.set(false);
   }
 
   /** The Government Bill, in the document popup. */

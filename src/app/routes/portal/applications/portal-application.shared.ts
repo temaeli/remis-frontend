@@ -76,6 +76,8 @@ export interface ApplicationBillAccount {
 /** A bill raised on one of the user's applications, when staff acted at a step that charges something. */
 export interface ApplicationBill {
   uid: string;
+  /** The bill's detail (bill_details) id: what a card payment is started on. */
+  billDetailUid?: string | null;
   billNumber?: string;
   /** Null until GePG issues one. */
   controlNumber?: string | null;
@@ -108,6 +110,7 @@ export interface ApplicationBill {
 /** What a bill on an application is read with, by the applicant and by staff alike. */
 export const APPLICATION_BILL_FIELDS = `
   uid
+  billDetailUid
   billNumber
   controlNumber
   stepName
