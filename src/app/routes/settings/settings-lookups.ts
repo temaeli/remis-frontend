@@ -3272,6 +3272,30 @@ export const CONSUMER = defineLookup({
   extraContents: (comp, record) => consumerPartyPanels(comp, record?.id),
 });
 
+/**
+ * incoming_payloads / outgoing_payloads.gepg_end_point_type: which GePG message a
+ * payload is. NOT NULL on both tables, so the form requires it.
+ */
+const PAYLOAD_ENDPOINT_TYPE = {
+  gqlFields: `
+  gepgEndPointType
+`,
+  field: {
+    key: 'gepgEndPointType',
+    label: 'Endpoint Type',
+    hint: 'Which GePG message this payload is',
+    type: FieldType.select,
+    options: GEPG_END_POINT_TYPE_OPTIONS,
+    validations: [VALIDATOR_REQUIRED],
+    class: 'col-span-full',
+  } as FieldConfig,
+  column: {
+    field: 'gepgEndPointType',
+    header: 'Endpoint Type',
+    valueFn: (row: any) => (row?.gepgEndPointType ? getDisplayName(row.gepgEndPointType) : '—'),
+  } as GridKeyColumn,
+};
+
 /** The kinds of payload the system sends out (`outgoing_payloads`). */
 export const OUTGOING_PAYLOAD = defineLookup({
   slug: 'outgoing-payloads',
@@ -3282,6 +3306,9 @@ export const OUTGOING_PAYLOAD = defineLookup({
   pluralLabel: 'Outgoing Payloads',
   subtitle: 'The kinds of payload the system sends out',
   icon: 'call_made',
+  extraGqlFields: PAYLOAD_ENDPOINT_TYPE.gqlFields,
+  extraFields: [PAYLOAD_ENDPOINT_TYPE.field],
+  extraColumns: [PAYLOAD_ENDPOINT_TYPE.column],
 });
 
 /** The kinds of payload the system receives (`incoming_payloads`). */
@@ -3294,6 +3321,9 @@ export const INCOMING_PAYLOAD = defineLookup({
   pluralLabel: 'Incoming Payloads',
   subtitle: 'The kinds of payload the system receives',
   icon: 'call_received',
+  extraGqlFields: PAYLOAD_ENDPOINT_TYPE.gqlFields,
+  extraFields: [PAYLOAD_ENDPOINT_TYPE.field],
+  extraColumns: [PAYLOAD_ENDPOINT_TYPE.column],
 });
 
 /**
