@@ -278,6 +278,9 @@
               <p class="uc-desc">{{ u.description }}</p>
             }
             <dl class="uc-facts">
+              @if (u.unitType) {
+                <div><dt>Type</dt><dd>{{ unitTypeLabel(u.unitType) }}</dd></div>
+              }
               @if (u.area) {
                 <div><dt>Area</dt><dd>{{ u.area }} m&sup2;</dd></div>
               }
@@ -452,8 +455,11 @@
                         @if (u.assignedNumber) {
                           <div class="ud-row"><span class="k">Number</span><span class="v">{{ u.assignedNumber }}</span></div>
                         }
+                        @if (u.unitType) {
+                          <div class="ud-row"><span class="k">Type</span><span class="v">{{ unitTypeLabel(u.unitType) }}</span></div>
+                        }
                         @if (u.description && u.description !== u.name) {
-                          <div class="ud-row"><span class="k">Type</span><span class="v">{{ u.description }}</span></div>
+                          <div class="ud-row"><span class="k">Description</span><span class="v">{{ u.description }}</span></div>
                         }
                         <div class="ud-row"><span class="k">Area</span><span class="v">{{ area(u.area) }}</span></div>
                         <div class="ud-row"><span class="k">Net area</span><span class="v">{{ area(u.netArea) }}</span></div>

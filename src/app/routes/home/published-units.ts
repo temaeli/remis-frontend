@@ -23,6 +23,8 @@ export interface PublicUnit {
   area?: number | null;
   netArea?: number | null;
   grossArea?: number | null;
+  /** `unit_types`: APARTMENT, SHOP_UNIT, TWO_BEDROOMS … */
+  unitType?: string | null;
   floor?: string | null;
   building?: string | null;
   publishedAt?: string | null;
@@ -42,6 +44,7 @@ export interface PublicFloorUnit {
   area?: number | null;
   netArea?: number | null;
   grossArea?: number | null;
+  unitType?: string | null;
   status: PublicUnitStatus;
   /** The unit the view was opened for. */
   subject: boolean;
