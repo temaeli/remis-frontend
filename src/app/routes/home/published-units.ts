@@ -30,6 +30,48 @@ export interface PublicUnit {
   fees?: PublicUnitFee[] | null;
 }
 
+/** How a unit stands, coarsely, as the public is told. */
+export type PublicUnitStatus = 'AVAILABLE' | 'RESERVED' | 'SOLD' | 'OCCUPIED' | 'NOT_OFFERED';
+
+/** A unit on a floor of the building view. */
+export interface PublicFloorUnit {
+  uid: string;
+  name: string;
+  assignedNumber?: string | null;
+  description?: string | null;
+  area?: number | null;
+  netArea?: number | null;
+  grossArea?: number | null;
+  status: PublicUnitStatus;
+  /** The unit the view was opened for. */
+  subject: boolean;
+  /** Cheapest first; only for units that can be applied for. */
+  fees?: PublicUnitFee[] | null;
+}
+
+export interface PublicFloor {
+  uid: string;
+  name: string;
+  assignedNumber?: string | null;
+  area?: number | null;
+  baseFloor: boolean;
+  units: PublicFloorUnit[];
+}
+
+/**
+ * The building a published unit is in —
+ * `GET /anonymous/units/published/{uid}/building`: its floors, base first, and
+ * the units on each with where they stand. Never who holds them.
+ */
+export interface PublicBuildingView {
+  unitUid: string;
+  building?: string | null;
+  buildingNumber?: string | null;
+  buildingDescription?: string | null;
+  unitCount: number;
+  floors: PublicFloor[];
+}
+
 /**
  * The units the office has published, for the public home page. Read over plain
  * HTTP from `/anonymous`, which needs no sign-in, so a visitor sees them before
@@ -56,6 +98,13 @@ export class PublishedUnitsService {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  /** The building of a published unit, to look inside before applying. */
+  building(unitUid: string): Promise<PublicBuildingView> {
+    return firstValueFrom(
+      this.http.get<PublicBuildingView>(`${this.url}/${encodeURIComponent(unitUid)}/building`),
+    );
   }
 }
 
