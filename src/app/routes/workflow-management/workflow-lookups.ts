@@ -629,7 +629,7 @@ export const WORKFLOW_STEP = defineLookup({
   pluralLabel: 'Workflow Steps',
   subtitle: 'Who holds a record at each stage, and where it goes next',
   icon: 'sub_task',
-  baseFields: codedFields('At most 20 characters — the column is narrower here than elsewhere'),
+  baseFields: codedFields('At most 100 characters'),
   baseColumns: codedColumns,
   extraGqlFields: `
   isInitial
