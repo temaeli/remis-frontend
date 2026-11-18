@@ -27,6 +27,11 @@ export interface DeskApplication {
   stepBilled: boolean;
   /** True once every bill the current step raised is paid; until then it does not move on. */
   stepPaid: boolean;
+  /**
+   * True while a bill on the application is not full or exactly paid, so it
+   * cannot move on: one raised here, or by the action that brought it here.
+   */
+  waitingForPayment: boolean;
   /** The document types the current step requires. */
   requiredDocuments: string[];
   /** Required types with no document yet; forwarding waits for them. */
@@ -92,6 +97,8 @@ export interface DeskUnit {
 /** One charge a billing step is set up to raise, before the bill is generated. */
 export interface DeskStepCharge {
   templateName?: string;
+  /** The action at the step that raises it, e.g. FORWARD or SUBMIT. */
+  actionType?: string;
   feeName?: string;
   unitAmount?: number;
   quantity?: number;
@@ -140,6 +147,7 @@ const DESK_FIELDS = `
   actions
   stepCharges {
     templateName
+    actionType
     feeName
     unitAmount
     quantity
@@ -153,6 +161,7 @@ const DESK_FIELDS = `
   }
   stepBilled
   stepPaid
+  waitingForPayment
   requiredDocuments
   missingDocuments
   documents {

@@ -136,6 +136,14 @@ const toOptions = (values: Record<string, string>): Option[] =>
  */
 export const WORKFLOW_STATUS_OPTIONS = CORE_STATUS_OPTIONS;
 export const ACTION_TYPE_OPTIONS = toOptions(ActionType);
+
+/** Actions that send a case back or end it: the backend never bills on them. */
+const NEVER_BILLS: string[] = [ActionType.BACK, ActionType.REJECT, ActionType.CANCEL];
+
+/** The actions a step's bill may be raised on. */
+export const BILLING_ACTION_OPTIONS = ACTION_TYPE_OPTIONS.filter(
+  (option) => !NEVER_BILLS.includes(option.value),
+);
 export const RETURN_TYPE_OPTIONS = toOptions(ReturnType);
 export const STEP_TYPE_OPTIONS = toOptions(StepType);
 export const APPLICATION_TYPE_OPTIONS = toOptions(ApplicationType);
@@ -779,9 +787,11 @@ export const WORKFLOW_STEP = defineLookup({
     // The people named on this step (workflow_steps_bio_data, the DBA's DDL of
     // 2026-11-07). The step cannot be deleted while anyone is linked.
     ...entityLinkPanels(comp, [WORKFLOW_STEP_PEOPLE_LINK], record?.id),
-    // What reaching this step charges. A link rather than a child: the template
-    // is maintained under Settings and may be raised by more than one step, so
-    // this panel joins an existing one instead of creating another.
+    // What this step charges, and on which of its actions (DBA, 2026-11-18):
+    // taking that action raises the bill, and the step it leads to waits until
+    // it is paid. A link rather than a child: the template is maintained under
+    // Settings and may be raised by more than one step, so this panel joins an
+    // existing one instead of creating another.
     ...entityLinkPanels(
       comp,
       [
@@ -796,10 +806,24 @@ export const WORKFLOW_STEP = defineLookup({
           icon: 'bill',
           permission: 'WORKFLOW_STEP_BILL_HEADERS_SETTING',
           optionsQuery: BILL_HEADERS_SETTING.gql.all,
-          // The fee the step's bill charges, how many, and how long it lasts —
-          // all three NOT NULL, the two amounts above 0. Linking the same bill
-          // again changes them.
+          // The action that raises the bill, the fee it charges, how many, and
+          // how long it lasts — all NOT NULL, the two amounts above 0. Linking
+          // the same bill on the same action again changes them.
           extraFields: [
+            {
+              arg: 'actionType',
+              gqlType: 'ActionType',
+              field: {
+                label: 'Raised On',
+                hint: 'The action at this step that raises the bill. It must be one the step offers',
+                type: FieldType.select,
+                options: BILLING_ACTION_OPTIONS,
+                validations: [VALIDATOR_REQUIRED],
+                class: 'col-span-full',
+              },
+              rowField: 'actionType',
+              column: enumColumn('actionType', 'Raised On'),
+            },
             {
               arg: 'feeUid',
               field: {

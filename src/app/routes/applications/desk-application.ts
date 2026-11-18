@@ -69,8 +69,10 @@ import {
                         Generated{{ stepBill()?.billNumber ? ': ' + stepBill()?.billNumber : '' }}
                         · {{ stepBill()?.controlNumber ? 'Control No. ' + stepBill()?.controlNumber + ' · waiting for payment' : 'waiting for GePG control number' }}
                       </span>
-                    } @else {
+                    } @else if (submitCharges()) {
                       <span class="text-sm font-medium text-amber-700">Not generated yet</span>
+                    } @else {
+                      <span class="text-sm font-medium text-gray-700">Raised when you {{ raisingActions() }}</span>
                     }
                   </div>
                   @if (d.stepBilled && !d.stepPaid) {
@@ -85,6 +87,7 @@ import {
                         <tr class="text-left text-xs font-semibold uppercase tracking-widest text-gray-500">
                           <th scope="col" class="py-1 pr-3">Item</th>
                           <th scope="col" class="py-1 pr-3">Bill template</th>
+                          <th scope="col" class="py-1 pr-3">Raised on</th>
                           <th scope="col" class="py-1 pr-3 text-right">Qty</th>
                           <th scope="col" class="py-1 pr-3 text-right">Unit amount</th>
                           <th scope="col" class="py-1 pr-3 text-right">Subtotal</th>
@@ -98,6 +101,7 @@ import {
                           <tr class="border-t border-gray-100">
                             <td class="py-2 pr-3 text-gray-900">{{ c.feeName || '—' }}</td>
                             <td class="py-2 pr-3 text-gray-900">{{ c.templateName || '—' }}</td>
+                            <td class="py-2 pr-3 text-gray-900">{{ c.actionType ? actionLabel(c.actionType) : '—' }}</td>
                             <td class="py-2 pr-3 text-right text-gray-900">{{ c.quantity | number: '1.0-2' }}</td>
                             <td class="py-2 pr-3 text-right text-gray-900">{{ c.unitAmount | number: '1.2-2' }}</td>
                             <td class="py-2 pr-3 text-right text-gray-900">{{ c.baseAmount | number: '1.2-2' }}</td>
@@ -116,13 +120,44 @@ import {
                 </div>
               }
 
+              <!-- A bill raised by the action that brought the application here: this step waits for it. -->
+              @if (d.waitingForPayment && owedFromBefore().length) {
+                <div class="mt-4 rounded-md border border-amber-300 bg-amber-50 px-4 py-3" role="status">
+                  <h3 class="m-0 text-sm font-semibold text-amber-900">Waiting for payment</h3>
+                  <p class="m-0 mt-1 text-sm text-gray-800">
+                    The application cannot move on from this step until
+                    {{ owedFromBefore().length === 1 ? 'this bill is' : 'these bills are' }} fully paid. It can still be
+                    sent back.
+                  </p>
+                  <ul class="m-0 mt-2 list-none p-0 text-sm text-gray-900">
+                    @for (b of owedFromBefore(); track b.uid) {
+                      <li class="py-1">
+                        <span class="font-medium">{{ b.billNumber || 'Bill' }}</span>
+                        @if (b.stepName) {
+                          · raised at {{ b.stepName }}
+                        }
+                        · {{ b.controlNumber ? 'Control No. ' + b.controlNumber : 'waiting for GePG control number' }}
+                        @if (b.balance !== null && b.balance !== undefined) {
+                          · {{ b.balance | number: '1.2-2' }} {{ b.currency || '' }} owed
+                        }
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+
               @if (d.mine) {
-                @if (d.stepCharges.length && !d.stepBilled && d.actions.includes('SUBMIT')) {
+                @if (submitCharges() && !d.stepBilled && d.actions.includes('SUBMIT')) {
                   <p class="mt-3 text-sm text-gray-600">
                     Check the house and the bill above and generate the bill. Once it is paid, forward the application.
                   </p>
                 }
-                @if (d.stepCharges.length && !d.stepBilled && !d.actions.includes('SUBMIT')) {
+                @if (raisingActions() && !d.stepBilled) {
+                  <p class="mt-3 text-sm text-gray-600">
+                    {{ raisingActions() }} raises the bill above. The next step waits until it is paid.
+                  </p>
+                }
+                @if (submitCharges() && !d.stepBilled && !d.actions.includes('SUBMIT')) {
                   <p class="mt-3 text-sm text-amber-700">
                     This step bills the applicant but offers no Submit to generate the bill, so the application
                     cannot move on. Add Submit to the step in Workflow Management.
@@ -312,14 +347,36 @@ export class DeskApplicationPage extends BaseComponent implements OnInit {
     return step ? (this.bills().find((bill) => bill.stepName === step) ?? null) : null;
   });
 
+  /** Whether a charge at this step is raised by SUBMIT, the "Generate bill" button. */
+  readonly submitCharges = computed(() =>
+    (this.desk()?.stepCharges ?? []).some((charge) => charge.actionType === 'SUBMIT'),
+  );
+
+  /**
+   * The other actions that raise this step's bill, in words ("Forward"): taken
+   * here, they raise it and take the application on, and the next step waits.
+   */
+  readonly raisingActions = computed(() => {
+    const actions = (this.desk()?.stepCharges ?? [])
+      .map((charge) => charge.actionType)
+      .filter((action): action is string => !!action && action !== 'SUBMIT');
+    return [...new Set(actions)].map((action) => actionLabel(action)).join(' or ');
+  });
+
+  /** Unpaid bills raised at another step: what the action that brought the application here charged. */
+  readonly owedFromBefore = computed(() => {
+    const step = this.desk()?.currentStep?.name;
+    return this.bills().filter((bill) => !bill.paid && bill.stepName !== step);
+  });
+
   readonly statusClass = statusClass;
   readonly actionLabel = actionLabel;
   readonly actionDone = actionDone;
   readonly negative = isNegativeAction;
 
-  /** At a billing step SUBMIT is how the bill is generated, so it says so. */
+  /** Where SUBMIT raises the step's bill it is how the bill is generated, so it says so. */
   buttonLabel(action: string): string {
-    return action === 'SUBMIT' && this.desk()?.stepCharges?.length ? 'Generate bill' : actionLabel(action);
+    return action === 'SUBMIT' && this.submitCharges() ? 'Generate bill' : actionLabel(action);
   }
 
   /** The confirm dialog's icon for an action. */
@@ -363,11 +420,15 @@ export class DeskApplicationPage extends BaseComponent implements OnInit {
     const d = this.desk();
     if (!d) return;
     const label = this.buttonLabel(action);
+    // This action raises the step's bill as it takes the application on.
+    const raisesBill =
+      action !== 'SUBMIT' && !d.stepBilled && d.stepCharges.some((charge) => charge.actionType === action);
     const message =
       label === 'Generate bill'
         ? `Generate the ${d.currentStep?.name} bill for application ${d.application.assignedNumber}? ` +
           'It is sent for a GePG control number.'
-        : `${label} application ${d.application.assignedNumber} at step ${d.currentStep?.name}?`;
+        : `${label} application ${d.application.assignedNumber} at step ${d.currentStep?.name}?` +
+          (raisesBill ? ' This raises its bill, and the next step waits until it is paid.' : '');
     const confirmed = await firstValueFrom(
       this.notify
         .confirm({
