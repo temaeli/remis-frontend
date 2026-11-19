@@ -1,4 +1,5 @@
 import { gql } from '@apollo/client/core';
+import { responseGqlFields } from '@shared/fetch/graphql.constants';
 
 /** One of the user's applications: a case on a workflow. */
 export interface Application {
@@ -6,9 +7,23 @@ export interface Application {
   assignedNumber: string;
   description?: string;
   createdAt?: string;
-  /** From the latest action on the case; SUBMITTED until someone acts on it. */
+  /** From the latest action on the case; DRAFT until the applicant submits it. */
   status?: string;
-  workflowDefinition?: { id: string; name?: string; description?: string; applicationType?: string };
+  /**
+   * True while it is a draft: saved, not submitted. Nothing is done on it yet,
+   * and its unit is not held for the applicant until they submit it.
+   */
+  draft?: boolean;
+  workflowDefinition?: {
+    id: string;
+    name?: string;
+    description?: string;
+    applicationType?: string;
+    /** The service is about a unit. */
+    needsUnit?: boolean;
+    /** The service buys the unit: a fee is chosen when it is submitted. */
+    booksUnit?: boolean;
+  };
   /** The unit(s) the application is about, for rent, lease, hire, buy and reserve. */
   linkedUnits?: { id: string; name?: string; assignedNumber?: string; area?: number }[];
 }
@@ -26,6 +41,7 @@ export const MY_APPLICATIONS = gql`
       description
       createdAt
       status
+      draft
       linkedUnits {
         id
         name
@@ -37,10 +53,87 @@ export const MY_APPLICATIONS = gql`
         name
         description
         applicationType
+        needsUnit
+        booksUnit
       }
     }
   }
 `;
+
+const DRAFT_FIELDS = responseGqlFields(`
+  id
+  assignedNumber
+`);
+
+/** Saves an application as a draft: nothing is done on it until it is submitted. */
+export const CREATE_APPLICATION_DRAFT = gql`
+  mutation createApplicationDraft($workflowDefinitionUid: String, $description: String, $unitUid: String) {
+    createApplicationDraft(
+      workflowDefinitionUid: $workflowDefinitionUid
+      description: $description
+      unitUid: $unitUid
+    ) {
+      ${DRAFT_FIELDS}
+    }
+  }
+`;
+
+export const UPDATE_APPLICATION_DRAFT = gql`
+  mutation updateApplicationDraft($applicationUid: String, $description: String, $unitUid: String) {
+    updateApplicationDraft(applicationUid: $applicationUid, description: $description, unitUid: $unitUid) {
+      ${DRAFT_FIELDS}
+    }
+  }
+`;
+
+export const DELETE_APPLICATION_DRAFT = gql`
+  mutation deleteApplicationDraft($applicationUid: String) {
+    deleteApplicationDraft(applicationUid: $applicationUid) {
+      ${DRAFT_FIELDS}
+    }
+  }
+`;
+
+/** Submits a draft: the unit is reserved or booked, and the workflow starts. */
+export const SUBMIT_APPLICATION_DRAFT = gql`
+  mutation submitApplicationDraft($applicationUid: String, $feeUid: String) {
+    submitApplicationDraft(applicationUid: $applicationUid, feeUid: $feeUid) {
+      ${DRAFT_FIELDS}
+    }
+  }
+`;
+
+/** One fee set on a unit, chosen when a purchase is submitted. */
+export interface ApplicationFee {
+  id: string;
+  name: string;
+  amount?: number;
+}
+
+export const APPLICATION_UNIT_FEES = gql`
+  query applicationUnitFees($unitUid: String) {
+    applicationUnitFees(unitUid: $unitUid) {
+      id
+      name
+      amount
+    }
+  }
+`;
+
+/** Every unit open for applications, for changing a draft's unit. */
+export const OPEN_APPLICATION_UNITS = gql`
+  query applicationUnits($projectUid: String, $unitType: UnitType) {
+    applicationUnits(projectUid: $projectUid, unitType: $unitType) {
+      id
+      name
+      assignedNumber
+    }
+  }
+`;
+
+/** An amount as the applicant reads it: 5,000,000. */
+export const money = (amount: number): string =>
+  Number(amount).toLocaleString('en-US', { maximumFractionDigits: 2 });
 
 /** One line of a bill. */
 export interface ApplicationBillItem {
