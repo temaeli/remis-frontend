@@ -23,6 +23,7 @@ import {
   MY_APPLICATIONS,
   money,
   statusClass,
+  unitOptionLabel,
 } from './portal-application.shared';
 
 /** A service open for applications: an approved workflow. */
@@ -327,7 +328,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
               },
               mapFunction: (unit: ApplicationUnit) => ({
                 ...unit,
-                label: unit.assignedNumber ? `${unit.name} (${unit.assignedNumber})` : unit.name,
+                label: unitOptionLabel(unit),
                 value: unit.id,
               }),
             },
