@@ -9,10 +9,7 @@ export interface Application {
   createdAt?: string;
   /** From the latest action on the case; DRAFT until the applicant submits it. */
   status?: string;
-  /**
-   * True while it is a draft: saved, not submitted. Nothing is done on it yet,
-   * and its unit is not held for the applicant until they submit it.
-   */
+  /** True while it is a draft: saved, not submitted, so the work on it has not started. */
   draft?: boolean;
   workflowDefinition?: {
     id: string;
@@ -21,7 +18,7 @@ export interface Application {
     applicationType?: string;
     /** The service is about a unit. */
     needsUnit?: boolean;
-    /** The service buys the unit: a fee is chosen when it is submitted. */
+    /** The service buys the unit, for one of its fees. */
     booksUnit?: boolean;
   };
   /** The unit(s) the application is about, for rent, lease, hire, buy and reserve. */
@@ -65,13 +62,22 @@ const DRAFT_FIELDS = responseGqlFields(`
   assignedNumber
 `);
 
-/** Saves an application as a draft: nothing is done on it until it is submitted. */
+/**
+ * Saves an application as a draft, with the unit and fee: the unit is linked
+ * and reserved or booked, but the work on it starts only when it is submitted.
+ */
 export const CREATE_APPLICATION_DRAFT = gql`
-  mutation createApplicationDraft($workflowDefinitionUid: String, $description: String, $unitUid: String) {
+  mutation createApplicationDraft(
+    $workflowDefinitionUid: String
+    $description: String
+    $unitUid: String
+    $feeUid: String
+  ) {
     createApplicationDraft(
       workflowDefinitionUid: $workflowDefinitionUid
       description: $description
       unitUid: $unitUid
+      feeUid: $feeUid
     ) {
       ${DRAFT_FIELDS}
     }
@@ -79,8 +85,18 @@ export const CREATE_APPLICATION_DRAFT = gql`
 `;
 
 export const UPDATE_APPLICATION_DRAFT = gql`
-  mutation updateApplicationDraft($applicationUid: String, $description: String, $unitUid: String) {
-    updateApplicationDraft(applicationUid: $applicationUid, description: $description, unitUid: $unitUid) {
+  mutation updateApplicationDraft(
+    $applicationUid: String
+    $description: String
+    $unitUid: String
+    $feeUid: String
+  ) {
+    updateApplicationDraft(
+      applicationUid: $applicationUid
+      description: $description
+      unitUid: $unitUid
+      feeUid: $feeUid
+    ) {
       ${DRAFT_FIELDS}
     }
   }
@@ -94,16 +110,16 @@ export const DELETE_APPLICATION_DRAFT = gql`
   }
 `;
 
-/** Submits a draft: the unit is reserved or booked, and the workflow starts. */
+/** Submits a draft, with nothing to choose: the work on it starts. */
 export const SUBMIT_APPLICATION_DRAFT = gql`
-  mutation submitApplicationDraft($applicationUid: String, $feeUid: String) {
-    submitApplicationDraft(applicationUid: $applicationUid, feeUid: $feeUid) {
+  mutation submitApplicationDraft($applicationUid: String) {
+    submitApplicationDraft(applicationUid: $applicationUid) {
       ${DRAFT_FIELDS}
     }
   }
 `;
 
-/** One fee set on a unit, chosen when a purchase is submitted. */
+/** One fee set on a unit (`units_fees`): what buying it costs. */
 export interface ApplicationFee {
   id: string;
   name: string;
