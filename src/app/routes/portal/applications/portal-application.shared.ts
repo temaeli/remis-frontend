@@ -149,18 +149,11 @@ export const OPEN_APPLICATION_UNITS = gql`
 `;
 
 /**
- * A unit as an applicant picks it: its name, number and size —
- * "13920261601 (UNTX-G96YZ-11VP-124S) · 85 sqm". The size is left out when the
- * unit has none recorded.
+ * A unit as an applicant picks it: its name and size, "13920261601 · 85 sqm".
+ * The size is left out when the unit has none recorded.
  */
-export const unitOptionLabel = (unit: {
-  name: string;
-  assignedNumber?: string;
-  area?: number | null;
-}): string => {
-  const name = unit.assignedNumber ? `${unit.name} (${unit.assignedNumber})` : unit.name;
-  return unit.area != null && Number(unit.area) > 0 ? `${name} · ${money(Number(unit.area))} sqm` : name;
-};
+export const unitOptionLabel = (unit: { name: string; area?: number | null }): string =>
+  unit.area != null && Number(unit.area) > 0 ? `${unit.name} · ${money(Number(unit.area))} sqm` : unit.name;
 
 /** An amount as the applicant reads it: 5,000,000. */
 export const money = (amount: number): string =>
