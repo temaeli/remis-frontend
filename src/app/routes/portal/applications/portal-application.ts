@@ -22,7 +22,16 @@ import {
   UPDATE_APPLICATION_DRAFT,
   money,
   statusClass,
+  unitOptionLabel,
 } from './portal-application.shared';
+
+/** A unit open for applications, as the Edit form lists it. */
+interface OpenUnit {
+  id: string;
+  name: string;
+  assignedNumber?: string;
+  area?: number;
+}
 import { PortalApplicationBills } from './portal-application-bills';
 import { PortalApplicationHistory } from './portal-application-history';
 
@@ -265,9 +274,9 @@ export class PortalApplication extends BaseComponent implements OnInit {
               optionsVariables: {
                 valueKey: 'id',
                 fetchParameter: { query: OPEN_APPLICATION_UNITS },
-                mapFunction: (unit: { id: string; name: string; assignedNumber?: string }) => ({
+                mapFunction: (unit: OpenUnit) => ({
                   ...unit,
-                  label: unit.assignedNumber ? `${unit.name} (${unit.assignedNumber})` : unit.name,
+                  label: unitOptionLabel(unit),
                   value: unit.id,
                 }),
               },
