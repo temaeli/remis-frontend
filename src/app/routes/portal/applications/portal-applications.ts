@@ -16,9 +16,12 @@ import { responseGqlFields } from '@shared/fetch/graphql.constants';
 import { takeUnitToApplyFor } from '@routes/home/published-units';
 import { unitTypeLabel } from '@routes/settings/unit-types';
 import {
+  APPLICATION_UNIT_FEES,
   Application,
+  ApplicationFee,
   CREATE_APPLICATION_DRAFT,
   MY_APPLICATIONS,
+  money,
   statusClass,
 } from './portal-application.shared';
 
@@ -133,10 +136,11 @@ const application$ = new Subject<Application | undefined>();
 /**
  * The external user's applications, in the same table as the staff lists. Apply
  * opens a modal where they choose, in turn, the project, the unit type, the
- * unit and the service (rent, lease, hire, buy, reserve), then describe what
- * they want. That saves a <b>draft</b> and opens it: nothing is done on it, and
- * the unit is not held, until they press Submit Application on its page
- * ({@link PortalApplication}), where a purchase also picks its fee.
+ * unit, one of the fees set on it, and the service (rent, lease, hire, buy,
+ * reserve), then describe what they want. That saves a <b>draft</b> and opens
+ * it: the unit is linked and reserved or booked as before, but the work on it
+ * does not start until they press Submit Application on its page
+ * ({@link PortalApplication}), which asks for nothing more.
  *
  * {@link PortalComplaints} is the same page for complaints and other feedback,
  * which are sent in one go.
@@ -257,6 +261,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
     // Each list re-runs its query when the choice it follows changes.
     const projectUid$ = new BehaviorSubject<string | null>(place?.projectUid ?? null);
     const unitType$ = new BehaviorSubject<string | null>(place?.unitType ?? null);
+    const unitUid$ = new BehaviorSubject<string | null>(place ? unitUid! : null);
 
     const clear = (form: FormGroup | undefined, ...keys: string[]) =>
       keys.forEach((key) => form?.get(key)?.setValue(null));
@@ -280,7 +285,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
             },
             validations: [VALIDATOR_REQUIRED],
             onChange: (value: unknown, form?: FormGroup) => {
-              clear(form, 'unitType', 'unitUid');
+              clear(form, 'unitType', 'unitUid', 'feeUid');
               projectUid$.next(value ? String(value) : null);
             },
             class: 'col-span-full',
@@ -304,7 +309,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
             },
             validations: [VALIDATOR_REQUIRED],
             onChange: (value: unknown, form?: FormGroup) => {
-              clear(form, 'unitUid');
+              clear(form, 'unitUid', 'feeUid');
               unitType$.next(value ? String(value) : null);
             },
             class: 'col-span-full',
@@ -324,6 +329,28 @@ export class PortalApplications extends BaseComponent implements OnInit {
                 ...unit,
                 label: unit.assignedNumber ? `${unit.name} (${unit.assignedNumber})` : unit.name,
                 value: unit.id,
+              }),
+            },
+            validations: [VALIDATOR_REQUIRED],
+            onChange: (value: unknown, form?: FormGroup) => {
+              // A fee chosen for another unit is not this unit's.
+              clear(form, 'feeUid');
+              unitUid$.next(value ? String(value) : null);
+            },
+            class: 'col-span-full',
+          },
+          {
+            key: 'feeUid',
+            label: 'Fee',
+            hint: 'The fees set on the unit you chose',
+            type: FieldType.select,
+            optionsVariables: {
+              valueKey: 'id',
+              fetchParameter: { query: APPLICATION_UNIT_FEES, variables: { unitUid: unitUid$ } },
+              mapFunction: (fee: ApplicationFee) => ({
+                ...fee,
+                label: fee.amount != null ? `${fee.name} — TZS ${money(fee.amount)}` : fee.name,
+                value: fee.id,
               }),
             },
             validations: [VALIDATOR_REQUIRED],
@@ -377,6 +404,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
         workflowDefinitionUid?: string;
         description?: string;
         unitUid?: string;
+        feeUid?: string;
       }) => {
         const service = chosen(value?.workflowDefinitionUid);
         if (this.feedback) {
@@ -401,6 +429,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
             workflowDefinitionUid: value?.workflowDefinitionUid,
             description: value?.description,
             unitUid: service?.needsUnit ? value?.unitUid : null,
+            feeUid: service?.needsUnit ? value?.feeUid : null,
           },
           successFn: (res: any) => {
             application$.next(res?.data);

@@ -9,7 +9,8 @@ import { FormComponent } from '@shared/components/generic-form/form.component';
 import { FormParameters } from '@shared/components/generic-form/form.interface';
 import { FieldConfig, FieldType } from '@shared/components/generic-form/field.interface';
 import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
-import { Subject, firstValueFrom } from 'rxjs';
+import { FormGroup } from '@angular/forms';
+import { BehaviorSubject, Subject, firstValueFrom } from 'rxjs';
 import {
   APPLICATION_UNIT_FEES,
   Application,
@@ -38,7 +39,7 @@ import { PortalApplicationHistory } from './portal-application-history';
  * their own.
  *
  * A draft carries Submit Application, Edit and Delete at the top. Submitting
- * starts the work on it; a purchase first picks the fee its unit is booked for.
+ * asks for nothing: everything, the fee included, was chosen when it was saved.
  */
 @Component({
   selector: 'app-portal-application',
@@ -64,13 +65,7 @@ import { PortalApplicationHistory } from './portal-application-history';
             <h2 id="draft-heading" class="m-0 text-base font-semibold text-amber-900">Draft: not submitted yet</h2>
             <p class="m-0 mt-1 text-sm text-gray-800">
               Check the details below, then press <b>Submit Application</b> at the top. Until you submit it,
-              nothing is done on your application
-              @if (application()?.linkedUnits?.length) {
-                and the unit is not held for you: someone else may still apply for it.
-              } @else {
-                .
-              }
-              You can still edit or delete it.
+              the office does not start work on your application. You can still edit or delete it.
             </p>
           </section>
         }
@@ -173,7 +168,7 @@ export class PortalApplication extends BaseComponent implements OnInit {
     {
       icon: 'send',
       label: 'Submit Application',
-      toolTip: 'Send the application in: the work on it starts, and the unit is held for you',
+      toolTip: 'Send the application in: the office starts work on it',
       class: 'btn-add-primary',
       click: () => void this.submit(),
       permissions: ['ROLE_CREATE_APPLICATION'],
@@ -181,7 +176,7 @@ export class PortalApplication extends BaseComponent implements OnInit {
     {
       icon: 'edit',
       label: 'Edit',
-      toolTip: 'Change the description or the unit',
+      toolTip: 'Change the description, the unit or the fee',
       click: () => void this.edit(),
       permissions: ['ROLE_CREATE_APPLICATION'],
     },
@@ -196,7 +191,7 @@ export class PortalApplication extends BaseComponent implements OnInit {
 
   override actionButtons: ActionButton[] = [this.backButton];
 
-  /** Closes the edit and fee modals once the change is saved. */
+  /** Closes the edit modal once the change is saved. */
   private readonly saved$ = new Subject<unknown>();
 
   label(value?: string): string {
@@ -227,87 +222,41 @@ export class PortalApplication extends BaseComponent implements OnInit {
     void this.router.navigate(['../applications'], { relativeTo: this.route });
   }
 
-  /**
-   * Submits the draft. A purchase first picks one of the unit's fees, which
-   * the unit is booked for; anything else is confirmed and sent.
-   */
+  /** Submits the draft, with nothing to choose: everything was chosen when it was saved. */
   private async submit(): Promise<void> {
     const app = this.application();
     if (!app) return;
-    if (app.workflowDefinition?.booksUnit) {
-      this.openFeeModal(app);
-      return;
-    }
-    const held = app.linkedUnits?.length ? ' The unit is then held for you.' : '';
     const confirmed = await firstValueFrom(
       this.notify
         .confirm({
           title: 'Submit Application',
           message:
             `Submit application ${app.assignedNumber}? Once submitted it goes to the office, and you can no ` +
-            `longer change or delete it.${held}`,
+            'longer change or delete it.',
           confirmText: 'SUBMIT',
           icon: 'send',
           confirmButtonColor: 'primary',
         })
         .afterClosed(),
     );
-    if (confirmed) await this.send(app, null);
-  }
-
-  /** A purchase: the fee to book the unit for, chosen from the unit's own fees. */
-  private openFeeModal(app: Application): void {
-    const unitUid = app.linkedUnits?.[0]?.id ?? null;
-    const formParameter: FormParameters = {
-      title: 'Submit Application',
-      model: {},
-      closeAction$: this.saved$,
-      fields: [
-        {
-          key: 'feeUid',
-          label: 'Fee',
-          hint:
-            'The price set on the unit. Submitting books the unit for it; you can no longer change or ' +
-            'delete the application',
-          type: FieldType.select,
-          optionsVariables: {
-            valueKey: 'id',
-            fetchParameter: { query: APPLICATION_UNIT_FEES, variables: { unitUid } },
-            mapFunction: (fee: ApplicationFee) => ({
-              ...fee,
-              label: fee.amount != null ? `${fee.name} — TZS ${money(fee.amount)}` : fee.name,
-              value: fee.id,
-            }),
-          },
-          validations: [VALIDATOR_REQUIRED],
-          class: 'col-span-full',
-        },
-      ],
-      onSubmit: async (value: { feeUid?: string }) => {
-        await this.send(app, value?.feeUid ?? null);
-      },
-    };
-    this.vs?.openModal(FormComponent, formParameter, '40%');
-  }
-
-  private async send(app: Application, feeUid: string | null): Promise<void> {
+    if (!confirmed) return;
     await this.fs.fetch({
       notify: true,
       mutation: SUBMIT_APPLICATION_DRAFT,
-      variables: { applicationUid: app.id, feeUid },
-      successFn: () => this.saved$.next(true),
+      variables: { applicationUid: app.id },
     });
     await this.load();
   }
 
-  /** Changes the description, and the unit for a service about one. */
+  /** Changes the description, and for a service about a unit, the unit and its fee. */
   private edit(): void {
     const app = this.application();
     if (!app) return;
     const needsUnit = !!app.workflowDefinition?.needsUnit;
+    const unitUid$ = new BehaviorSubject<string | null>(app.linkedUnits?.[0]?.id ?? null);
     const fields: FieldConfig[] = [
       ...(needsUnit
-        ? [
+        ? ([
             {
               key: 'unitUid',
               label: 'Unit',
@@ -323,9 +272,31 @@ export class PortalApplication extends BaseComponent implements OnInit {
                 }),
               },
               validations: [VALIDATOR_REQUIRED],
+              onChange: (value: unknown, form?: FormGroup) => {
+                // A fee chosen for another unit is not this unit's.
+                form?.get('feeUid')?.setValue(null);
+                unitUid$.next(value ? String(value) : null);
+              },
               class: 'col-span-full',
-            } as FieldConfig,
-          ]
+            },
+            {
+              key: 'feeUid',
+              label: 'Fee',
+              hint: 'The fees set on the unit you chose',
+              type: FieldType.select,
+              optionsVariables: {
+                valueKey: 'id',
+                fetchParameter: { query: APPLICATION_UNIT_FEES, variables: { unitUid: unitUid$ } },
+                mapFunction: (fee: ApplicationFee) => ({
+                  ...fee,
+                  label: fee.amount != null ? `${fee.name} — TZS ${money(fee.amount)}` : fee.name,
+                  value: fee.id,
+                }),
+              },
+              validations: [VALIDATOR_REQUIRED],
+              class: 'col-span-full',
+            },
+          ] as FieldConfig[])
         : []),
       {
         key: 'description',
@@ -342,7 +313,7 @@ export class PortalApplication extends BaseComponent implements OnInit {
       model: { description: app.description, unitUid: app.linkedUnits?.[0]?.id },
       closeAction$: this.saved$,
       fields,
-      onSubmit: async (value: { description?: string; unitUid?: string }) => {
+      onSubmit: async (value: { description?: string; unitUid?: string; feeUid?: string }) => {
         await this.fs.fetch({
           notify: true,
           mutation: UPDATE_APPLICATION_DRAFT,
@@ -350,6 +321,7 @@ export class PortalApplication extends BaseComponent implements OnInit {
             applicationUid: app.id,
             description: value?.description,
             unitUid: needsUnit ? value?.unitUid : null,
+            feeUid: needsUnit ? value?.feeUid : null,
           },
           successFn: () => this.saved$.next(true),
         });
