@@ -15,7 +15,12 @@ import { getDisplayName, navigateRelativeTo } from '@shared/components/view-comp
 import { responseGqlFields } from '@shared/fetch/graphql.constants';
 import { takeUnitToApplyFor } from '@routes/home/published-units';
 import { unitTypeLabel } from '@routes/settings/unit-types';
-import { Application, MY_APPLICATIONS, statusClass } from './portal-application.shared';
+import {
+  Application,
+  CREATE_APPLICATION_DRAFT,
+  MY_APPLICATIONS,
+  statusClass,
+} from './portal-application.shared';
 
 /** A service open for applications: an approved workflow. */
 interface ApplicationService {
@@ -100,24 +105,7 @@ const APPLICATION_UNITS = gql`
   }
 `;
 
-/** A fee set on a unit (`units_fees`): what buying it costs. */
-interface ApplicationFee {
-  id: string;
-  name: string;
-  amount?: number;
-}
-
-/** The fees set on the chosen unit, cheapest first; none for a unit not open for applications. */
-const APPLICATION_UNIT_FEES = gql`
-  query applicationUnitFees($unitUid: String) {
-    applicationUnitFees(unitUid: $unitUid) {
-      id
-      name
-      amount
-    }
-  }
-`;
-
+/** Complaints and feedback: made and submitted in one go, as there is nothing to prepare. */
 const SUBMIT_APPLICATION = gql`
   mutation submitApplication(
     $workflowDefinitionUid: String
@@ -139,21 +127,19 @@ const SUBMIT_APPLICATION = gql`
   }
 `;
 
-/** An amount as the applicant reads it: 5,000,000. */
-const money = (amount: number): string =>
-  Number(amount).toLocaleString('en-US', { maximumFractionDigits: 2 });
-
 /** Fires after an application is made: closes the modal and reloads the table. */
 const application$ = new Subject<Application | undefined>();
 
 /**
  * The external user's applications, in the same table as the staff lists. Apply
  * opens a modal where they choose, in turn, the project, the unit type, the
- * unit, one of the fees set on it, and the service (rent, lease, hire, buy,
- * reserve), then describe what they want; the backend links the unit and
- * reserves or books it.
+ * unit and the service (rent, lease, hire, buy, reserve), then describe what
+ * they want. That saves a <b>draft</b> and opens it: nothing is done on it, and
+ * the unit is not held, until they press Submit Application on its page
+ * ({@link PortalApplication}), where a purchase also picks its fee.
  *
- * {@link PortalComplaints} is the same page for complaints and other feedback.
+ * {@link PortalComplaints} is the same page for complaints and other feedback,
+ * which are sent in one go.
  */
 @Component({
   selector: 'app-portal-applications',
@@ -172,7 +158,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
 
   /** False here: services only. The Complaints page sets it to true. */
   protected feedback = false;
-  protected modalTitle = 'Apply for a Service';
+  protected modalTitle = 'New Application';
   protected serviceLabel = 'Service';
 
   protected readonly rows$ = new BehaviorSubject<Application[]>([]);
@@ -184,7 +170,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
     {
       icon: 'add',
       label: 'Apply',
-      toolTip: 'Apply for a service',
+      toolTip: 'Start an application. It is saved as a draft, and you submit it from its page',
       class: 'btn-add-primary',
       click: () => this.openApplyModal(),
       permissions: ['ROLE_CREATE_APPLICATION'],
@@ -228,7 +214,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
       },
     ],
     gridData: this.rows$,
-    noContentLabel: 'You have no applications yet. Use Apply to make one.',
+    noContentLabel: 'You have no applications yet. Use Apply to start one; you submit it from its page.',
   };
 
   ngOnInit(): void {
@@ -271,7 +257,6 @@ export class PortalApplications extends BaseComponent implements OnInit {
     // Each list re-runs its query when the choice it follows changes.
     const projectUid$ = new BehaviorSubject<string | null>(place?.projectUid ?? null);
     const unitType$ = new BehaviorSubject<string | null>(place?.unitType ?? null);
-    const unitUid$ = new BehaviorSubject<string | null>(place ? unitUid! : null);
 
     const clear = (form: FormGroup | undefined, ...keys: string[]) =>
       keys.forEach((key) => form?.get(key)?.setValue(null));
@@ -295,7 +280,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
             },
             validations: [VALIDATOR_REQUIRED],
             onChange: (value: unknown, form?: FormGroup) => {
-              clear(form, 'unitType', 'unitUid', 'feeUid');
+              clear(form, 'unitType', 'unitUid');
               projectUid$.next(value ? String(value) : null);
             },
             class: 'col-span-full',
@@ -319,7 +304,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
             },
             validations: [VALIDATOR_REQUIRED],
             onChange: (value: unknown, form?: FormGroup) => {
-              clear(form, 'unitUid', 'feeUid');
+              clear(form, 'unitUid');
               unitType$.next(value ? String(value) : null);
             },
             class: 'col-span-full',
@@ -339,28 +324,6 @@ export class PortalApplications extends BaseComponent implements OnInit {
                 ...unit,
                 label: unit.assignedNumber ? `${unit.name} (${unit.assignedNumber})` : unit.name,
                 value: unit.id,
-              }),
-            },
-            validations: [VALIDATOR_REQUIRED],
-            onChange: (value: unknown, form?: FormGroup) => {
-              // A fee chosen for another unit is not this unit's.
-              clear(form, 'feeUid');
-              unitUid$.next(value ? String(value) : null);
-            },
-            class: 'col-span-full',
-          },
-          {
-            key: 'feeUid',
-            label: 'Fee',
-            hint: 'The fees set on the unit you chose',
-            type: FieldType.select,
-            optionsVariables: {
-              valueKey: 'id',
-              fetchParameter: { query: APPLICATION_UNIT_FEES, variables: { unitUid: unitUid$ } },
-              mapFunction: (fee: ApplicationFee) => ({
-                ...fee,
-                label: fee.amount != null ? `${fee.name} — TZS ${money(fee.amount)}` : fee.name,
-                value: fee.id,
               }),
             },
             validations: [VALIDATOR_REQUIRED],
@@ -414,19 +377,35 @@ export class PortalApplications extends BaseComponent implements OnInit {
         workflowDefinitionUid?: string;
         description?: string;
         unitUid?: string;
-        feeUid?: string;
       }) => {
         const service = chosen(value?.workflowDefinitionUid);
+        if (this.feedback) {
+          await this.fs.fetch({
+            notify: true,
+            mutation: SUBMIT_APPLICATION,
+            variables: {
+              workflowDefinitionUid: value?.workflowDefinitionUid,
+              description: value?.description,
+              unitUid: null,
+              feeUid: null,
+            },
+            successFn: (res: any) => application$.next(res?.data),
+          });
+          return;
+        }
+        // Saved as a draft, then opened so the applicant can check it and submit.
         await this.fs.fetch({
           notify: true,
-          mutation: SUBMIT_APPLICATION,
+          mutation: CREATE_APPLICATION_DRAFT,
           variables: {
             workflowDefinitionUid: value?.workflowDefinitionUid,
             description: value?.description,
             unitUid: service?.needsUnit ? value?.unitUid : null,
-            feeUid: service?.needsUnit ? value?.feeUid : null,
           },
-          successFn: (res: any) => application$.next(res?.data),
+          successFn: (res: any) => {
+            application$.next(res?.data);
+            if (res?.data?.id) navigateRelativeTo(this, 'applications', res.data.id);
+          },
         });
       },
     };
