@@ -149,11 +149,11 @@ export const OPEN_APPLICATION_UNITS = gql`
 `;
 
 /**
- * A unit as an applicant picks it: its name and size, "13920261601 · 85 sqm".
- * The size is left out when the unit has none recorded.
+ * A unit's size as the applicant reads it, e.g. "Size 85 m²", shown as a bold
+ * blue tag after the unit's name in the unit lists. Null when it has none.
  */
-export const unitOptionLabel = (unit: { name: string; area?: number | null }): string =>
-  unit.area != null && Number(unit.area) > 0 ? `${unit.name} · ${money(Number(unit.area))} sqm` : unit.name;
+export const unitSizeTag = (unit: { area?: number | null }): string | null =>
+  unit.area != null && Number(unit.area) > 0 ? `Size ${money(Number(unit.area))} m²` : null;
 
 /** An amount as the applicant reads it: 5,000,000. */
 export const money = (amount: number): string =>

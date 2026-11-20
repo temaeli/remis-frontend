@@ -6,7 +6,7 @@ import { FieldConfig, FieldType } from '@shared/components/generic-form/field.in
 import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
 import { unitTypeLabel } from '@routes/settings/unit-types';
 
-import { APPLICATION_UNIT_FEES, ApplicationFee, money, unitOptionLabel } from './portal-application.shared';
+import { APPLICATION_UNIT_FEES, ApplicationFee, money, unitSizeTag } from './portal-application.shared';
 
 /**
  * The fields of an application form, shared by the applicant's portal and the
@@ -182,9 +182,11 @@ export function unitChoiceFields(choice: UnitChoice): FieldConfig[] {
           query: APPLICATION_UNITS,
           variables: { projectUid: choice.projectUid$, unitType: choice.unitType$ },
         },
+        // The size stands out as a bold blue tag after the unit's name.
         mapFunction: (unit: ApplicationUnit) => ({
           ...unit,
-          label: unitOptionLabel(unit),
+          label: unit.name,
+          tag: unitSizeTag(unit),
           value: unit.id,
         }),
       },
