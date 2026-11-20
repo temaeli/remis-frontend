@@ -282,10 +282,10 @@
                 <div><dt>Type</dt><dd>{{ unitTypeLabel(u.unitType) }}</dd></div>
               }
               @if (u.area) {
-                <div><dt>Area</dt><dd>{{ u.area }} m&sup2;</dd></div>
+                <div><dt>Area</dt><dd>{{ area(u.area) }}</dd></div>
               }
               @if (u.netArea) {
-                <div><dt>Net</dt><dd>{{ u.netArea }} m&sup2;</dd></div>
+                <div><dt>Net</dt><dd>{{ area(u.netArea) }}</dd></div>
               }
               <div><dt>Price</dt><dd>{{ priceOf(u) }}</dd></div>
               @if (u.publishedAt) {
@@ -418,7 +418,7 @@
                             </text>
                             @if (c.unit.area) {
                               <text [attr.x]="c.x + 8" [attr.y]="c.y + 33" font-family="JetBrains Mono, monospace" font-size="7" fill="#435a70" style="pointer-events: none">
-                                {{ c.unit.area }} m&sup2;
+                                {{ area(c.unit.area) }}
                               </text>
                             }
                             <text [attr.x]="c.x + c.w - 6" [attr.y]="c.y + c.h - 8" font-family="JetBrains Mono, monospace" font-size="7" fill="#435a70" text-anchor="end" style="pointer-events: none">
