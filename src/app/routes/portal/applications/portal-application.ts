@@ -22,7 +22,7 @@ import {
   UPDATE_APPLICATION_DRAFT,
   money,
   statusClass,
-  unitOptionLabel,
+  unitSizeTag,
 } from './portal-application.shared';
 
 /** A unit open for applications, as the Edit form lists it. */
@@ -274,9 +274,11 @@ export class PortalApplication extends BaseComponent implements OnInit {
               optionsVariables: {
                 valueKey: 'id',
                 fetchParameter: { query: OPEN_APPLICATION_UNITS },
+                // The size stands out as a bold blue tag, as on the Apply form.
                 mapFunction: (unit: OpenUnit) => ({
                   ...unit,
-                  label: unitOptionLabel(unit),
+                  label: unit.name,
+                  tag: unitSizeTag(unit),
                   value: unit.id,
                 }),
               },

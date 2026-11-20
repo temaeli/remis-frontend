@@ -100,6 +100,14 @@ import { FetchService } from '@shared/fetch/fetch.service';
           (selectionChange)="selectionChange($event)"
           (focus)="focus()"
         >
+          <!-- A chosen option with a tag shows it in the box too. -->
+          @if (selectedTagged(); as chosen) {
+            <mat-select-trigger>
+              {{ chosen.label }}
+              <span [class]="TAG_CLASS">{{ chosen.tag }}</span>
+            </mat-select-trigger>
+          }
+
           @if (!field.useTable) {
             <app-mat-select-search
               [reset]="false"
@@ -136,6 +144,9 @@ import { FetchService } from '@shared/fetch/fetch.service';
                   {{ o.label ?? o[field.labelKey | any] ?? o.title | replace: '_' : ' ' }}
                 } @else {
                   {{ o.label ?? o[field.labelKey | any] ?? o.title }}
+                }
+                @if (o.tag) {
+                  <span [class]="TAG_CLASS">{{ o.tag }}</span>
                 }
               </mat-option>
             </ng-template>
@@ -204,6 +215,22 @@ export class SelectComponent implements OnInit, OnDestroy, OnChanges {
 
   options: any[] = [];
   selectedObjects = [];
+
+  /**
+   * How an option's {@code tag} is drawn after its label: a bold blue pill,
+   * e.g. a unit's size. Options without a tag look as they always did.
+   */
+  readonly TAG_CLASS =
+    'ml-2 inline-block rounded-full bg-blue-50 px-2 py-0.5 text-sm font-bold text-blue-700 whitespace-nowrap';
+
+  /** The chosen option, when it has a tag to show in the box; otherwise the box shows the label as usual. */
+  selectedTagged(): { label: string; tag: string } | null {
+    if (this.field?.multiple) return null;
+    const value = this.group?.get(this.field?.key)?.value;
+    if (value === null || value === undefined) return null;
+    const chosen = this.options.find((o) => (o?.value ?? o?.[o?.valueKey] ?? o?.uid) === value);
+    return chosen?.tag ? { label: chosen.label ?? chosen.title ?? '', tag: chosen.tag } : null;
+  }
 
   visitedPages: (number | undefined)[] = [];
   currentPage = 0;
