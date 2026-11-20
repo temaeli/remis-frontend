@@ -4,7 +4,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { PageHeaderComponent } from '@shared/components/page-header/page-header.component';
 import { BaseComponent } from '@shared/components/base-componet/base-component';
 import { getDisplayName } from '@shared/components/view-component/view.helpers';
+import { ActionButton } from '@shared/components/action-buttons/action-buttons.inteface';
 import { DESK_APPLICATIONS, DeskApplication } from './application-desk.shared';
+import { APPLY_ON_BEHALF_PERMISSIONS, openApplyOnBehalf } from './apply-on-behalf';
 
 /**
  * Every application, for staff. "Waiting for me" shows those standing at a step
@@ -17,7 +19,7 @@ import { DESK_APPLICATIONS, DeskApplication } from './application-desk.shared';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="size-full flex-1 flex flex-col gap-3 overflow-y-auto pb-4">
-      <page-header [title]="'Applications'" [subtitle]="subtitle" />
+      <page-header [title]="'Applications'" [subtitle]="subtitle" [actionButtons]="actionButtons" />
 
       <div class="shrink-0 rounded-lg bg-white p-4 flex flex-wrap items-center gap-3">
         <div role="tablist" aria-label="Which applications" class="inline-flex rounded-md border border-gray-200 p-0.5">
@@ -111,6 +113,21 @@ import { DESK_APPLICATIONS, DeskApplication } from './application-desk.shared';
 })
 export class DeskApplications extends BaseComponent implements OnInit {
   override subtitle = 'Every application, where it stands, and those waiting for you';
+
+  /** Applying for an applicant who cannot, or would rather not, do it themselves. */
+  readonly actionButtons: ActionButton[] = [
+    {
+      icon: 'add',
+      label: 'New Application for an Applicant',
+      toolTip: 'Apply on behalf of an external applicant',
+      permissions: APPLY_ON_BEHALF_PERMISSIONS,
+      click: () =>
+        openApplyOnBehalf(this.vs, this.fs, (application) => {
+          void this.load();
+          if (application?.id) this.router.navigate([application.id], { relativeTo: this.route });
+        }),
+    },
+  ];
 
   readonly tabs = [
     { key: 'mine' as const, label: 'Waiting for me' },
