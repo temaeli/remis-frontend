@@ -1,16 +1,14 @@
 import { TypedRoutes } from '@core';
 
 export const NOTIFICATIONS_ROUTES: TypedRoutes = [
+  // Opens on the email log: the module had only a "dashboard works!" placeholder
+  // in front of it (SRS gap review 16.7).
   {
     path: '',
-    redirectTo: 'dashboard',
+    redirectTo: 'emails',
     pathMatch: 'full',
   },
-  {
-    path: 'dashboard',
-    data: { isMenu: true, name: 'Dashboard', icon: 'dashboard' },
-    loadComponent: () => import('./dashboard/dashboard').then((m) => m.Dashboard),
-  },
+  { path: 'dashboard', redirectTo: 'emails', pathMatch: 'full' },
   {
     path: 'emails',
     title: 'Emails',

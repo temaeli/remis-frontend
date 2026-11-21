@@ -37,12 +37,11 @@ import { PortalApplicationHistory } from './portal-application-history';
 
 /**
  * One of the external user's applications, on its own page. Tabs: the
- * application's details, its history, its bills and its payments. More tabs
- * will follow as the external processes are built.
+ * application's details, its history, and its bills with their payments.
  *
  * History lists every step it has passed through ({@link PortalApplicationHistory}).
- * Billing lists the bills raised on the case ({@link PortalApplicationBills}).
- * Payment is still empty.
+ * Bills & Payments lists the bills raised on the case, with their control
+ * numbers, pay buttons and receipts ({@link PortalApplicationBills}).
  *
  * The application is picked out of myApplications, so a user can only open
  * their own.
@@ -138,15 +137,14 @@ import { PortalApplicationHistory } from './portal-application-history';
               </ng-template>
             </mat-tab>
 
-            <mat-tab label="Billing">
+            <!-- One tab for paying: the bills, their control numbers, the pay
+                 buttons and the receipts. The old separate Payment tab only ever
+                 said "No payments have been made" (SRS gap review 16.7). -->
+            <mat-tab label="Bills & Payments">
               <!-- Rendered only when opened, so the bills load then. -->
               <ng-template matTabContent>
                 <app-portal-application-bills [processUid]="application()!.id" />
               </ng-template>
-            </mat-tab>
-
-            <mat-tab label="Payment">
-              <p class="p-6 text-sm text-gray-600">No payments have been made for this application yet.</p>
             </mat-tab>
           </mat-tab-group>
         </div>

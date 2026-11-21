@@ -18,6 +18,7 @@ import {
   printGovernmentBill,
   printReceipt,
 } from '@routes/billing/bill-documents';
+import { billStatusLabel } from '@routes/billing/bill-status';
 import {
   ApplicationBill,
   ApplicationBillReceipt,
@@ -85,7 +86,7 @@ import {
                   @if (bill.paid) {
                     <span class="text-success">Paid</span>
                   } @else {
-                    <span [class]="statusClass(bill.status)">{{ label(bill.status) || '—' }}</span>
+                    <span [class]="statusClass(bill.status)">{{ billStatus(bill.status) || '—' }}</span>
                   }
                 </td>
                 <td class="py-2 text-right whitespace-nowrap">
@@ -248,6 +249,9 @@ export class PortalApplicationBills {
   readonly open = signal<string | null>(null);
 
   readonly statusClass = statusClass;
+
+  /** "Paid", "Part paid", "Outstanding"… rather than the status code. */
+  readonly billStatus = billStatusLabel;
 
   constructor() {
     effect(() => {

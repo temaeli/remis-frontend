@@ -27,16 +27,14 @@ import { CUSTOMER_LOOKUPS } from './customer-lookups';
  * hiding the ungated screens behind its gated siblings' permissions.
  */
 export const SETTINGS_ROUTES: TypedRoutes = [
+  // Opens on the first group rather than an empty placeholder dashboard (SRS
+  // gap review 11 and 13: "no empty pages"). Old links to /dashboard follow.
   {
     path: '',
-    redirectTo: 'dashboard',
+    redirectTo: 'access-control',
     pathMatch: 'full',
   },
-  {
-    path: 'dashboard',
-    data: { isMenu: true, name: 'Dashboard', icon: 'dashboard' },
-    loadComponent: () => import('./dashboard/dashboard').then((m) => m.Dashboard),
-  },
+  { path: 'dashboard', redirectTo: 'access-control', pathMatch: 'full' },
 
   // Access Control — the uaa package: who may sign in and what they may do.
   {
