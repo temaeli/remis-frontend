@@ -7,15 +7,15 @@ WORKDIR /src
 
 # Dependencies first, so this layer is reused while package*.json is unchanged.
 # npm's download cache is a BuildKit cache on the server, kept between builds,
-# so packages are downloaded once rather than on every build.
+# so packages are downloaded once rather than on every build. `npm ci` installs
+# exactly what package-lock.json says; --force as before.
 #
-# `npm install --force`, as the pipeline always used, not `npm ci`: the npm 10
-# in node:20 finds package-lock.json out of sync with package.json (chokidar
-# 4.0.3 and readdirp 4.1.2 missing) and `npm ci` refuses to install. Switch to
-# `npm ci` once the lock file is regenerated with npm 10.
+# The lock file must satisfy the npm 10 in node:20, which is stricter than npm
+# 11: after changing dependencies, check with `npx npm@10 ci --dry-run --force`,
+# or regenerate with `npx npm@10 install --package-lock-only --force`.
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm \
-    npm install --force --prefer-offline --no-audit --no-fund
+    npm ci --force --prefer-offline --no-audit --no-fund
 
 COPY . .
 RUN npm run build:prod && ls -la dist/remis-frontend/browser/
