@@ -1,4 +1,5 @@
 import { BehaviorSubject } from 'rxjs';
+import { FormGroup } from '@angular/forms';
 
 import { getDisplayName } from '@shared/components/view-component/view.helpers';
 import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
@@ -320,6 +321,22 @@ export const coordinateFields = (): FieldConfig[] => [
   },
 ];
 
+/**
+ * Sets the lease term from the start and end dates once both are chosen, in
+ * years to two decimals (a six-month lease is 0.5). The term can still be
+ * changed by hand afterwards.
+ */
+const fillLeaseTerm = (form?: FormGroup): void => {
+  const start = new Date(form?.get('leaseStartDate')?.value ?? '');
+  const end = new Date(form?.get('leaseEndDate')?.value ?? '');
+  if (isNaN(start.getTime()) || isNaN(end.getTime()) || end < start) return;
+  const months =
+    (end.getFullYear() - start.getFullYear()) * 12 +
+    (end.getMonth() - start.getMonth()) +
+    (end.getDate() - start.getDate()) / 30.4375;
+  form?.get('leaseTermYears')?.setValue(Math.round((months / 12) * 100) / 100);
+};
+
 /** The parcel's identifiers and extent — step three. */
 export const parcelFields = (): FieldConfig[] => [
   { key: 'parcelNumber', label: 'Parcel Number', type: FieldType.input, validations: [VALIDATOR_REQUIRED], class: HALF },
@@ -342,11 +359,17 @@ export const parcelFields = (): FieldConfig[] => [
     decimals: 2,
     validations: [VALIDATOR_REQUIRED],
     class: HALF,
+    // Net area starts as the gross area, so the usual case is typed once (SRS
+    // gap review 1); a net already typed is left alone.
+    onChange: (value: unknown, form?: FormGroup) => {
+      const net = form?.get('netArea');
+      if (net && (net.value === null || net.value === undefined || net.value === '')) net.setValue(value);
+    },
   },
   {
     key: 'netArea',
     label: 'Net Area (sqm)',
-    hint: 'The usable part of the gross area — cannot exceed it',
+    hint: 'The usable part of the gross area — cannot exceed it. Starts as the gross area',
     type: FieldType.decimal,
     decimals: 2,
     validations: [VALIDATOR_REQUIRED],
@@ -372,12 +395,16 @@ export const tenureFields = (): FieldConfig[] => [
     validations: [VALIDATOR_REQUIRED],
     class: HALF,
   },
+  // All three are required by the backend even for freehold land; hiding them
+  // for a non-lease tenure needs that rule changed first. Meanwhile the term is
+  // worked out from the two dates (SRS gap review 1).
   {
     key: 'leaseStartDate',
     label: 'Lease Start',
     type: FieldType.date,
     validations: [VALIDATOR_REQUIRED],
     class: HALF,
+    onChange: (_value: unknown, form?: FormGroup) => fillLeaseTerm(form),
   },
   {
     key: 'leaseEndDate',
@@ -386,13 +413,14 @@ export const tenureFields = (): FieldConfig[] => [
     type: FieldType.date,
     validations: [VALIDATOR_REQUIRED],
     class: HALF,
+    onChange: (_value: unknown, form?: FormGroup) => fillLeaseTerm(form),
   },
   // numeric(9,2), not an integer: the column allows part-years, so a six-month
   // lease is 0.5 rather than an impossible 0.
   {
     key: 'leaseTermYears',
     label: 'Lease Term (years)',
-    hint: 'Part-years allowed — six months is 0.5',
+    hint: 'Worked out from the two dates; part-years allowed — six months is 0.5',
     type: FieldType.decimal,
     decimals: 2,
     validations: [VALIDATOR_REQUIRED],

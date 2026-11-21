@@ -157,12 +157,13 @@ export const SETTINGS_ROUTES: TypedRoutes = [
   },
 
   // Inventory — stock items, the units they are counted in, and the assets that
-  // hold them.
+  // hold them. Named "Fixtures & Stock" in the menu, so it is not taken for the
+  // unit inventory the SRS describes (SRS gap review 4). The path stays.
   {
     path: 'inventory',
     data: {
       isMenu: true,
-      name: 'Inventory',
+      name: 'Fixtures & Stock',
       icon: 'store',
     },
     children: [

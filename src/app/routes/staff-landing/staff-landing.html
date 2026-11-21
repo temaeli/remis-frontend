@@ -73,6 +73,13 @@
             }
             <span class="tile-cta">Open module <span aria-hidden="true">&rarr;</span></span>
           </a>
+        } @empty {
+          <!-- Signed in with no role that opens any module: say so, rather than
+               an empty page (SRS gap review 16.7). -->
+          <p class="col-span-full rounded-lg bg-white p-6 text-sm text-gray-700" role="status">
+            Your account does not have access to any module yet. Ask your system administrator to give your
+            account a role.
+          </p>
         }
       </div>
     </div>

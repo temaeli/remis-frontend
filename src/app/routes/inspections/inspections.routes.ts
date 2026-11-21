@@ -45,8 +45,17 @@ const MODULE_INSPECTION = defineLookup({
   ],
 });
 
-/** The Inspections menu: the inspections, and the two registers they draw on. */
-const INSPECTION_MODULE_LOOKUPS = [MODULE_INSPECTION, REPORT, RECOMMENDATION];
+/**
+ * The Inspections menu: the inspections. Their reports and recommendations are
+ * written by the inspection's own Report step, so the two registers are out of
+ * the menu, where typing one in by hand only made duplicates (SRS gap review
+ * 16.3). Their pages still open by link.
+ */
+const INSPECTION_MODULE_LOOKUPS = [
+  MODULE_INSPECTION,
+  defineLookup({ ...REPORT, hideFromMenu: true }),
+  defineLookup({ ...RECOMMENDATION, hideFromMenu: true }),
+];
 
 /**
  * The Inspections menu's Settings: what inspections are checked against — the
