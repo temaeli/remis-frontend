@@ -1,105 +1,77 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatDividerModule } from '@angular/material/divider';
-import { LocalStorageService } from '@core/settings/local-storage.service';
-import { SettingsService } from '@core/settings/settings.service';
-import { ActionButton } from '@shared/components/action-buttons/action-buttons.inteface';
-import { FieldType } from '@shared/components/generic-form/field.interface';
-import { FormComponent } from '@shared/components/generic-form/form.component';
-import { FormParameters } from '@shared/components/generic-form/form.interface';
-import { AuthService } from '../auth.service';
-import { AppVariablesPipe } from '../../../core/settings/app-variables.pipe';
+import { MatInputModule } from '@angular/material/input';
 import { FetchService } from '@shared/fetch/fetch.service';
-import { LoginCredentials, User } from '../auth.interface';
-import { Subscription } from 'rxjs';
-import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
 import { settings$ } from '@core/settings/settings.store';
 import { peekUnitToApplyFor } from '@routes/home/published-units';
+import { AuthService } from '../auth.service';
+import { LoginCredentials, User } from '../auth.interface';
 
+/**
+ * Signing in, in the same frosted card as registering (register.component.scss,
+ * shared below), so the two auth pages read as one: kicker, heading and lead,
+ * one group of fields, the full-width action, the links underneath.
+ *
+ * Only the look is new. The credentials still go to AuthService.login, and the
+ * person lands where they did: staff on their modules, applicants on the
+ * portal, or straight on the unit's application when they came from Apply.
+ */
 @Component({
   selector: 'app-login',
-  imports: [FormComponent, MatIconModule, RouterLink, MatDividerModule, AppVariablesPipe],
-
+  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatIconModule, MatButtonModule, RouterLink],
   templateUrl: './login.component.html',
-  styleUrl: './login.component.scss',
+  // The registration card's styles first, then the few things that differ here.
+  styleUrls: ['../register/register.component.scss', './login.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class LoginComponent implements OnDestroy {
-  errorMessage: string | null = null;
-  private router = inject(Router);
-  private storage = inject(LocalStorageService);
-  private auth = inject(AuthService);
-  private subs = new Subscription();
+export class LoginComponent {
+  private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
+  private readonly fs = inject(FetchService);
+  private readonly fb = inject(FormBuilder);
 
-  st = inject(SettingsService);
-  fs = inject(FetchService);
+  readonly animation = settings$.value.animations?.auth;
 
-  currentYear = new Date().getFullYear();
-  animation = settings$.value.animations?.auth;
+  readonly form = this.fb.nonNullable.group({
+    username: ['', [Validators.required]],
+    password: ['', [Validators.required]],
+  });
 
-  headerButtons: ActionButton[] = [
-    {
-      label: 'Home',
-      class: 'bg-primary text-white_  hover:bg-gray-100',
-      click: () => this.router.navigate(['/']),
-      visible: !this.router.url.includes('home'),
-    },
-  ];
+  readonly showPassword = signal(false);
+  readonly signingIn = signal(false);
+  readonly errorMessage = signal<string | null>(null);
 
-  formConfig: FormParameters = {
-    fields: [
-      {
-        key: 'username',
-        label: 'Email',
-        type: FieldType.input,
-        icon: 'person',
-        validations: [VALIDATOR_REQUIRED],
-      },
-      {
-        key: 'password',
-        label: 'Password',
-        type: FieldType.input,
-        inputType: 'password',
-        icon: 'lock',
-        validations: [VALIDATOR_REQUIRED],
-      },
-      {
-        key: 'submit',
-        type: FieldType.submit,
-        label: 'Login',
-        inputClass: 'submit-button',
-      },
-    ],
-    fieldsClass: 'grid grid-cols-1 xl:grid-cols-1 gap-4',
-    onSubmit: (data) => this.login(data),
-  };
+  async submit(): Promise<void> {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    if (this.signingIn()) return;
 
-  login(value: LoginCredentials): void {
-    const payload: LoginCredentials = {
-      username: value.username,
-      password: value.password,
-      rememberMe: value.rememberMe,
-    };
+    const { username, password } = this.form.getRawValue();
+    const payload: LoginCredentials = { username: username.trim(), password };
 
-    this.errorMessage = null;
-    this.fs.fetch({
-      loadingOn: 'submit-button',
-      fetchFn: () => this.auth.login(payload),
-      successFn: (user: any) => {
-        this.redirectUser(user);
-      },
-      failedFn: (err: any) => {
-        console.error('[Login] Failed:', err);
-        this.handleLoginError(err);
-      },
-    });
+    this.errorMessage.set(null);
+    this.signingIn.set(true);
+    try {
+      await this.fs.fetch({
+        fetchFn: () => this.auth.login(payload),
+        successFn: (user: unknown) => this.redirectUser(user as User),
+        failedFn: (err: unknown) => this.handleLoginError(err),
+      });
+    } finally {
+      this.signingIn.set(false);
+    }
   }
 
-  private handleLoginError(err: any): void {
-    // Try to extract OAuth error message
-    const msg = err?.error?.error_description || err?.error?.error || 'Login failed';
-    this.errorMessage = msg;
+  private handleLoginError(err: unknown): void {
+    const error = (err as { error?: { error_description?: string; error?: string } })?.error;
+    // The OAuth server's own words when it gives them.
+    this.errorMessage.set(error?.error_description || error?.error || 'Sign-in failed. Check your email and password.');
   }
 
   /**
@@ -109,21 +81,17 @@ export class LoginComponent implements OnDestroy {
    */
   private redirectUser(user: User): void {
     if (user?.isStaff === true) {
-      this.router.navigateByUrl('/staff-landing');
+      void this.router.navigateByUrl('/staff-landing');
     } else if (user?.isStaff === false) {
       const unitUid = peekUnitToApplyFor();
       if (unitUid) {
-        this.router.navigate(['/portal/applications'], { queryParams: { unit: unitUid } });
+        void this.router.navigate(['/portal/applications'], { queryParams: { unit: unitUid } });
       } else {
-        this.router.navigateByUrl('/portal');
+        void this.router.navigateByUrl('/portal');
       }
     } else {
       // Type unknown: home, whose guard sends an external user on to the portal.
-      this.router.navigateByUrl('/home');
+      void this.router.navigateByUrl('/home');
     }
-  }
-
-  ngOnDestroy(): void {
-    this.subs.unsubscribe();
   }
 }
