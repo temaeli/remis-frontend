@@ -8,6 +8,7 @@ import {
   STATUSES_OF_BILL_HEADER,
 } from './bill-header.graphql';
 import { BILL_VIEW_PERMISSIONS, billViewBtnFrom } from './bill.form';
+import { billStatusLabel } from './bill-status';
 import { PAYMENTS_OF_BILL_HEADER } from './payment.graphql';
 import { PAYMENT_VIEW_PERMISSIONS, paymentViewBtnFrom } from './payment.form';
 
@@ -64,7 +65,7 @@ const PAYMENT_COLUMNS: GridKeyColumn[] = [
 const STATUS_COLUMNS: GridKeyColumn[] = [
   'index',
   { field: 'createdAt', header: 'When' },
-  'status as Status',
+  { field: 'status', header: 'Status', valueFn: (row: { status?: string }) => billStatusLabel(row?.status) },
 ];
 
 const REUSE_COLUMNS: GridKeyColumn[] = [

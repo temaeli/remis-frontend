@@ -16,11 +16,13 @@ import { ProfileTin } from './tabs/profile-tin';
 import { ProfileAttachments } from './tabs/profile-attachments';
 import { ProfileBusiness } from './tabs/profile-business';
 import { ProfileDeclaration } from './tabs/profile-declaration';
+import { peekUnitToApplyFor } from '@routes/home/published-units';
 
 /**
  * The external user's profile: who they are, how to reach them, their TIN,
  * their documents, the organisations they act for, and the declarations they
- * accept. Each tab saves on its own.
+ * accept. Each tab saves on its own, as a numbered step: saving a step moves on
+ * to the next, and once the profile is complete it leads on to applying.
  *
  * Until the profile is complete the other portal pages bring them back here
  * (profileCompleteGuard), and the banner says what is still missing.
@@ -82,7 +84,23 @@ import { ProfileDeclaration } from './tabs/profile-declaration';
 
         <!-- What is still missing. Until it is all there, the other portal pages bring them back here. -->
         @if (completeness(); as c) {
-          @if (!c.complete) {
+          @if (c.complete) {
+            <!-- Done: the way on, so the profile is not a dead end (SRS gap review 16.7). -->
+            <div
+              class="shrink-0 flex flex-wrap items-center gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-green-900"
+              role="status"
+            >
+              <mat-icon class="shrink-0">check_circle</mat-icon>
+              <p class="m-0 flex-1 font-semibold">Your profile is complete. You can now apply.</p>
+              <button
+                type="button"
+                class="px-4 py-2 rounded-lg bg-primary text-white text-sm font-semibold hover:opacity-90"
+                (click)="continueToApply()"
+              >
+                {{ hasUnitToApplyFor ? 'Continue to your application' : 'Go to Applications' }}
+              </button>
+            </div>
+          } @else {
             <div
               class="shrink-0 flex gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900"
               role="status"
@@ -103,26 +121,34 @@ import { ProfileDeclaration } from './tabs/profile-declaration';
 
         <!-- Tabs: each saves on its own. As tall as its content (shrink-0), so the page scrolls rather than clipping it. -->
         <div class="shrink-0 bg-white rounded-2xl shadow-sm overflow-hidden">
-          <mat-tab-group animationDuration="0ms" mat-stretch-tabs="false" mat-align-tabs="start">
-            <mat-tab label="Personal Details">
+          <!-- Steps in order: saving a step moves on to the next, and Back / Next
+               below move between them (SRS gap review 16.7, "Save & next"). -->
+          <mat-tab-group
+            animationDuration="0ms"
+            mat-stretch-tabs="false"
+            mat-align-tabs="start"
+            [selectedIndex]="step()"
+            (selectedIndexChange)="step.set($event)"
+          >
+            <mat-tab label="1. Personal Details">
               <div class="p-5">
-                <app-profile-personal [profile]="details()" (saved)="onSaved($event)" />
+                <app-profile-personal [profile]="details()" (saved)="onSaved($event, 0)" />
               </div>
             </mat-tab>
 
-            <mat-tab label="Contact Information">
+            <mat-tab label="2. Contact Information">
               <div class="p-5">
-                <app-profile-contact [profile]="details()" (saved)="onSaved($event)" />
+                <app-profile-contact [profile]="details()" (saved)="onSaved($event, 1)" />
               </div>
             </mat-tab>
 
-            <mat-tab label="TIN">
+            <mat-tab label="3. TIN">
               <div class="p-5">
-                <app-profile-tin [profile]="details()" (saved)="onSaved($event)" />
+                <app-profile-tin [profile]="details()" (saved)="onSaved($event, 2)" />
               </div>
             </mat-tab>
 
-            <mat-tab label="Attachments">
+            <mat-tab label="4. Attachments">
               <!-- Rendered only when opened, so the documents load then. -->
               <ng-template matTabContent>
                 <div class="p-5">
@@ -131,7 +157,7 @@ import { ProfileDeclaration } from './tabs/profile-declaration';
               </ng-template>
             </mat-tab>
 
-            <mat-tab label="Business / Entity">
+            <mat-tab label="5. Business / Entity">
               <ng-template matTabContent>
                 <div class="p-5">
                   <app-profile-business />
@@ -140,7 +166,7 @@ import { ProfileDeclaration } from './tabs/profile-declaration';
             </mat-tab>
 
             <!-- Last: accepted once everything else is filled in. -->
-            <mat-tab label="Declaration">
+            <mat-tab label="6. Declaration">
               <ng-template matTabContent>
                 <div class="p-5">
                   <app-profile-declaration [blockedBy]="missingBeforeDeclaration()" (changed)="loadCompleteness()" />
@@ -148,6 +174,29 @@ import { ProfileDeclaration } from './tabs/profile-declaration';
               </ng-template>
             </mat-tab>
           </mat-tab-group>
+
+          <div class="flex items-center justify-between gap-3 border-t border-gray-100 px-5 py-3">
+            <button
+              type="button"
+              class="px-4 py-2 rounded-lg border border-gray-300 text-sm text-gray-700 disabled:opacity-40"
+              [disabled]="step() === 0"
+              (click)="step.set(step() - 1)"
+            >
+              Back
+            </button>
+            <span class="text-xs text-gray-500">Step {{ step() + 1 }} of {{ stepCount }}</span>
+            @if (step() < stepCount - 1) {
+              <button
+                type="button"
+                class="px-4 py-2 rounded-lg bg-primary text-white text-sm font-semibold hover:opacity-90"
+                (click)="step.set(step() + 1)"
+              >
+                Next
+              </button>
+            } @else {
+              <span class="w-[72px]"></span>
+            }
+          </div>
         </div>
       }
     </div>
@@ -183,18 +232,40 @@ export class PortalProfile extends BaseComponent implements OnInit {
     }
   }
 
-  onSaved(details: MyProfileDetails): void {
+  /** The tab shown, 0 to 5: Personal, Contact, TIN, Attachments, Business, Declaration. */
+  readonly step = signal(0);
+  readonly stepCount = 6;
+
+  /** Whether they came from Apply on a unit on the home page, which is kept until they apply. */
+  readonly hasUnitToApplyFor = !!peekUnitToApplyFor();
+
+  /** A step saved: keep what came back, and move on to the next step. */
+  onSaved(details: MyProfileDetails, fromStep: number): void {
     this.details.set(details);
     void this.loadCompleteness();
+    if (this.step() === fromStep && fromStep < this.stepCount - 1) this.step.set(fromStep + 1);
+  }
+
+  /** On to the unit they chose to apply for, or to their applications. */
+  continueToApply(): void {
+    const unitUid = peekUnitToApplyFor();
+    if (unitUid) {
+      void this.router.navigate(['/portal/applications'], { queryParams: { unit: unitUid } });
+    } else {
+      void this.router.navigateByUrl('/portal/applications');
+    }
   }
 
   async loadCompleteness(): Promise<void> {
+    const wasIncomplete = this.completeness()?.complete === false;
     const status = await this.fs.fetch({
       query: MY_PROFILE_COMPLETENESS,
       fetchPolicy: 'network-only',
       showLoading: false,
     });
     this.completeness.set(status ?? null);
+    // Finished just now, on the way to applying for a unit: carry straight on.
+    if (wasIncomplete && status?.complete && this.hasUnitToApplyFor) this.continueToApply();
     // Lets the portal pages skip the check once the profile is complete, and
     // makes them check again as soon as it is not.
     rememberProfileStatus(this.auth, status ?? null);

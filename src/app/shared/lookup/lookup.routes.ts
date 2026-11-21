@@ -7,14 +7,15 @@ import { LookupModule } from './lookup.interface';
  * The list and detail routes for a set of lookup tables.
  *
  * Both point at the same pair of generic components and identify themselves by
- * slug in `data.lookup`; only the list route shows in the menu.
+ * slug in `data.lookup`; only the list route shows in the menu, and not even
+ * that for a lookup marked `hideFromMenu`.
  */
 export const lookupRoutes = (lookups: LookupModule[]): TypedRoutes =>
   lookups.flatMap((lookup) => [
     {
       path: lookup.slug,
       data: {
-        isMenu: true,
+        isMenu: !lookup.hideFromMenu,
         name: lookup.pluralLabel,
         icon: lookup.icon,
         lookup: lookup.slug,
