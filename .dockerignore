@@ -1,0 +1,10 @@
+# Kept out of the image build: installed in it, built in it, or not needed.
+.git
+node_modules
+dist
+.angular
+.claude
+.cursor
+.gemini
+.github
+.vscode
