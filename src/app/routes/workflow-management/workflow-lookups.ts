@@ -94,38 +94,11 @@ export enum StepType {
   END = 'END',
 }
 
-/**
- * `remis_core_schema.application_types` — which kind of application travels a
- * route, and what makes the route reachable at all.
- */
-export enum ApplicationType {
-  SALES = 'SALES',
-  PURCHASES = 'PURCHASES',
-  RENT = 'RENT',
-  RENT_PURCHASES = 'RENT_PURCHASES',
-  REGISTRATION = 'REGISTRATION',
-  RENEWAL = 'RENEWAL',
-  AMENDMENT = 'AMENDMENT',
-  REPLACEMENT = 'REPLACEMENT',
-  CANCELLATION = 'CANCELLATION',
-  EXTENSION = 'EXTENSION',
-  TRANSFER = 'TRANSFER',
-  REINSTATEMENT = 'REINSTATEMENT',
-  OTHER = 'OTHER',
-  BUY = 'BUY',
-  SELL = 'SELL',
-  HIRE = 'HIRE',
-  LEASE = 'LEASE',
-  HIRE_PURCHASE = 'HIRE_PURCHASE',
-  COMPLAINT = 'COMPLAINT',
-  COMPLIMENT = 'COMPLIMENT',
-  INQUIRY = 'INQUIRY',
-  SUGGESTION = 'SUGGESTION',
-  REQUEST = 'REQUEST',
-  GENERAL_FEEDBACK = 'GENERAL_FEEDBACK',
-  RESERVE_UNIT = 'RESERVE_UNIT',
-  LOCK_UNIT = 'LOCK_UNIT',
-}
+// `remis_core_schema.application_types` lives in a file of its own, so the fee
+// and unit lookups can use it too; it is re-exported here for this module's
+// callers.
+import { APPLICATION_TYPE_OPTIONS } from './application-types';
+export { ApplicationType, APPLICATION_TYPE_OPTIONS } from './application-types';
 
 const toOptions = (values: Record<string, string>): Option[] =>
   Object.values(values).map((value) => ({ value, label: getDisplayName(value) as string }));
@@ -146,7 +119,6 @@ export const BILLING_ACTION_OPTIONS = ACTION_TYPE_OPTIONS.filter(
 );
 export const RETURN_TYPE_OPTIONS = toOptions(ReturnType);
 export const STEP_TYPE_OPTIONS = toOptions(StepType);
-export const APPLICATION_TYPE_OPTIONS = toOptions(ApplicationType);
 
 //  Shared field and column shapes.
 

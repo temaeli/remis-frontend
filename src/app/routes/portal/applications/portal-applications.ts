@@ -25,6 +25,7 @@ import {
   ApplicationProject,
   ApplicationService,
   ApplicationUnit,
+  feeChoiceField,
   serviceChoiceField,
   unitChoice,
   unitChoiceFields,
@@ -180,11 +181,12 @@ export class PortalApplications extends BaseComponent implements OnInit {
     const place = unitUid && !this.feedback ? await this.placeOf(unitUid) : null;
     const preset = place ? { ...place, unitUid } : {};
 
-    // Each list re-runs its query when the choice it follows changes.
-    const unitFields: FieldConfig[] = this.feedback
-      ? []
-      : unitChoiceFields(unitChoice(place ? { ...place, unitUid } : undefined));
-    const serviceField = serviceChoiceField(this.services, this.feedback, this.serviceLabel);
+    // Each list re-runs its query when the choice it follows changes. The fee
+    // follows the unit and the service's application type, so it comes last.
+    const choice = this.feedback ? undefined : unitChoice(place ? { ...place, unitUid } : undefined);
+    const unitFields: FieldConfig[] = choice ? unitChoiceFields(choice) : [];
+    const serviceField = serviceChoiceField(this.services, this.feedback, this.serviceLabel, choice);
+    const feeFields: FieldConfig[] = choice ? [feeChoiceField(choice)] : [];
 
     const formParameter: FormParameters = {
       title: this.modalTitle,
@@ -193,6 +195,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
       fields: [
         ...unitFields,
         serviceField,
+        ...feeFields,
         {
           key: 'description',
           label: 'Description',

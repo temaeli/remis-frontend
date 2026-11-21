@@ -115,6 +115,12 @@ export interface EntityLinkConfig {
   extraFields?: EntityLinkField[];
 
   /**
+   * More of the row to ask for, beyond the far side and the extra fields — such
+   * as the keys a grouped column merges its cells on.
+   */
+  extraGqlFields?: string;
+
+  /**
    * Replaces the panel's Link button — for a link whose far side is made and
    * linked by one call of its own, such as a finding written straight onto an
    * inspection.
@@ -140,6 +146,7 @@ const buildGql = (config: EntityLinkConfig) => {
     ${config.targetGqlFields ?? sideGqlFields}
   }
   ${extraSelection(extras)}
+  ${config.extraGqlFields ?? ''}
 `;
 
   //  The owner and the target are always uids, so always String; an extra

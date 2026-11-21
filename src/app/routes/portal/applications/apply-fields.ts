@@ -102,6 +102,8 @@ export interface UnitChoice {
   projectUid$: BehaviorSubject<string | null>;
   unitType$: BehaviorSubject<string | null>;
   unitUid$: BehaviorSubject<string | null>;
+  /** The application type of the service chosen: the fee list shows only its fees. */
+  applicationType$: BehaviorSubject<string | null>;
 }
 
 /** A fresh chain, optionally opened on a project, type and unit already known. */
@@ -114,6 +116,7 @@ export function unitChoice(preset?: {
     projectUid$: new BehaviorSubject<string | null>(preset?.projectUid ?? null),
     unitType$: new BehaviorSubject<string | null>(preset?.unitType ?? null),
     unitUid$: new BehaviorSubject<string | null>(preset?.unitUid ?? null),
+    applicationType$: new BehaviorSubject<string | null>(null),
   };
 }
 
@@ -121,8 +124,9 @@ const clear = (form: FormGroup | undefined, ...keys: string[]) =>
   keys.forEach((key) => form?.get(key)?.setValue(null));
 
 /**
- * Project, then unit type, then unit, then one of the unit's fees: each list
- * follows the choice above it, and changing a choice clears those below.
+ * Project, then unit type, then unit: each list follows the choice above it,
+ * and changing a choice clears those below, the fee included. The fee is
+ * {@link feeChoiceField}, placed after the service.
  */
 export function unitChoiceFields(choice: UnitChoice): FieldConfig[] {
   return [
@@ -198,36 +202,58 @@ export function unitChoiceFields(choice: UnitChoice): FieldConfig[] {
       },
       class: 'col-span-full',
     },
-    {
-      key: 'feeUid',
-      label: 'Fee',
-      hint: 'The fees set on the unit you chose',
-      type: FieldType.select,
-      optionsVariables: {
-        valueKey: 'id',
-        fetchParameter: { query: APPLICATION_UNIT_FEES, variables: { unitUid: choice.unitUid$ } },
-        mapFunction: (fee: ApplicationFee) => ({
-          ...fee,
-          label: fee.amount != null ? `${fee.name} — TZS ${money(fee.amount)}` : fee.name,
-          value: fee.id,
-        }),
-      },
-      validations: [VALIDATOR_REQUIRED],
-      class: 'col-span-full',
-    },
   ];
 }
 
 /**
+ * One of the unit's fees for the service chosen: it follows both the unit and
+ * the service's application type, and lists nothing until both are chosen.
+ * Placed after the service, since the fees depend on it.
+ */
+export function feeChoiceField(choice: UnitChoice): FieldConfig {
+  return {
+    key: 'feeUid',
+    label: 'Fee',
+    hint: 'The fees set on the unit you chose, for the service you chose',
+    type: FieldType.select,
+    optionsVariables: {
+      valueKey: 'id',
+      fetchParameter: {
+        query: APPLICATION_UNIT_FEES,
+        variables: { unitUid: choice.unitUid$, applicationType: choice.applicationType$ },
+      },
+      mapFunction: (fee: ApplicationFee) => ({
+        ...fee,
+        label: fee.amount != null ? `${fee.name} — TZS ${money(fee.amount)}` : fee.name,
+        value: fee.id,
+      }),
+    },
+    validations: [VALIDATOR_REQUIRED],
+    class: 'col-span-full',
+  };
+}
+
+/**
  * The service applied for. {@code services} collects each offered service by
- * id, so the submit can tell whether the one chosen is about a unit.
+ * id, so the submit can tell whether the one chosen is about a unit. With
+ * {@code choice}, choosing a service sends its application type on, so the fee
+ * list shows only that type's fees, and clears a fee chosen for another type.
  */
 export function serviceChoiceField(
   services: Map<string, ApplicationService>,
   feedback: boolean,
   label: string,
+  choice?: UnitChoice,
 ): FieldConfig {
   return {
+    ...(choice
+      ? {
+          onChange: (value: unknown, form?: FormGroup) => {
+            clear(form, 'feeUid');
+            choice.applicationType$.next(services.get(String(value ?? ''))?.applicationType ?? null);
+          },
+        }
+      : {}),
     key: 'workflowDefinitionUid',
     label,
     hint: feedback ? 'Choose what kind of feedback this is' : 'The service you are applying for on this unit',

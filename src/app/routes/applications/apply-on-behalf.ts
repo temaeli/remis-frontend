@@ -11,6 +11,7 @@ import { FieldType } from '@shared/components/generic-form/field.interface';
 import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
 import {
   ApplicationService,
+  feeChoiceField,
   serviceChoiceField,
   unitChoice,
   unitChoiceFields,
@@ -115,6 +116,7 @@ export function openApplyOnBehalf(
   const services = new Map<string, ApplicationService>();
   const search$ = new BehaviorSubject<string | null>(null);
   const close$ = new Subject<void>();
+  const choice = unitChoice();
 
   const formParameter: FormParameters = {
     title: 'New Application for an Applicant',
@@ -150,8 +152,10 @@ export function openApplyOnBehalf(
         validations: [VALIDATOR_REQUIRED],
         class: 'col-span-full',
       },
-      ...unitChoiceFields(unitChoice()),
-      serviceChoiceField(services, false, 'Service'),
+      ...unitChoiceFields(choice),
+      serviceChoiceField(services, false, 'Service', choice),
+      // After the service: the fees listed are the unit's for its application type.
+      feeChoiceField(choice),
       {
         key: 'description',
         label: 'Description',
