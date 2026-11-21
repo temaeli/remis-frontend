@@ -44,6 +44,9 @@ deploy-staging:
     - echo "Deploying frontend to STAGING..."
     - docker stop remis-frontend-staging || true
     - docker rm remis-frontend-staging || true
-    - docker run -d --name remis-frontend-staging --network remis-network -p 81:80 remis-frontend:staging-latest
+    # --restart unless-stopped, as on the backend: without a restart policy a
+    # Docker restart or server reboot leaves the container down until someone
+    # starts it by hand (the backend stayed down that way on 2026-11-12).
+    - docker run -d --name remis-frontend-staging --restart unless-stopped --network remis-network -p 81:80 remis-frontend:staging-latest
     - echo "Staging frontend deployment successful!"
     - docker ps | grep remis-frontend-staging
