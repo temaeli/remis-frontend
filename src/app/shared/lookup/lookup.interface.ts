@@ -87,6 +87,13 @@ export interface LookupConfig {
   subtitle: string;
   icon: string;
 
+  /**
+   * Leaves the list out of the menu while keeping its routes, for a table the
+   * rest of the system does not read yet: it stays reachable by link, but
+   * nobody is sent to fill it in.
+   */
+  hideFromMenu?: boolean;
+
   /** Defaults to `core`. */
   schema?: LookupSchema;
 

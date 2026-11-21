@@ -100,6 +100,20 @@ export enum StepType {
 import { APPLICATION_TYPE_OPTIONS } from './application-types';
 export { ApplicationType, APPLICATION_TYPE_OPTIONS } from './application-types';
 
+const SECONDS_PER_DAY = 86400;
+
+/** 86400 → "1 day", 129600 → "1.5 days", 3600 → "1 hour"; blank when unset. */
+const daysText = (seconds?: number | string | null): string => {
+  const s = Number(seconds);
+  if (seconds === null || seconds === undefined || seconds === '' || isNaN(s)) return '';
+  if (s < SECONDS_PER_DAY) {
+    const hours = Math.round((s / 3600) * 10) / 10;
+    return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+  }
+  const days = Math.round((s / SECONDS_PER_DAY) * 10) / 10;
+  return `${days} ${days === 1 ? 'day' : 'days'}`;
+};
+
 const toOptions = (values: Record<string, string>): Option[] =>
   Object.values(values).map((value) => ({ value, label: getDisplayName(value) as string }));
 
@@ -571,6 +585,9 @@ export const WORKFLOW_DEFINITION = defineLookup({
       WORKFLOW_STEPS_BY_WORKFLOW_DEFINITION,
       { workflowDefinitionUid: record?.id },
       {
+        // An Add button with this workflow filled in, so a step is added here
+        // rather than on a separate screen (SRS gap review 16.2).
+        presetModel: { workflowDefinitionUid: record?.id },
         keyColumns: [
           'index',
           'sequence',
@@ -710,19 +727,12 @@ export const WORKFLOW_STEP = defineLookup({
       hint: 'Completed by the system, with no user to act',
       type: FieldType.toggle,
     },
-    {
-      key: 'visualX',
-      label: 'Canvas X',
-      hint: 'Where the node sits in the workflow designer',
-      type: FieldType.number,
-      validations: [VALIDATOR_REQUIRED],
-    },
-    {
-      key: 'visualY',
-      label: 'Canvas Y',
-      type: FieldType.number,
-      validations: [VALIDATOR_REQUIRED],
-    },
+    // Where the node would sit in a designer that does not exist: the diagram
+    // lays steps out on its own. Hidden and sent as 0 (an existing step keeps
+    // its values), instead of a required field nothing reads (SRS gap review
+    // 16.2).
+    { key: 'visualX', label: 'Canvas X', type: FieldType.number, value: 0, visible: false },
+    { key: 'visualY', label: 'Canvas Y', type: FieldType.number, value: 0, visible: false },
   ],
   extraColumns: [
     { field: 'sequence', header: 'Seq' },
@@ -744,18 +754,30 @@ export const WORKFLOW_STEP = defineLookup({
   // step, and what it demands before it can be completed. Both read as properties
   // of the step, so they belong on its page rather than in the menu beside it.
   extraContents: (comp, record) => [
-    lookupChildPanel(comp, () => WORKFLOW_STEP_ROLE, WORKFLOW_STEP_ROLES_BY_STEP, {
-      stepUid: record?.id,
-    }),
+    // Each with an Add button that fills in this step, so the admin need not
+    // leave the page and pick the step again from every workflow's steps (SRS
+    // gap review 16.2).
+    lookupChildPanel(
+      comp,
+      () => WORKFLOW_STEP_ROLE,
+      WORKFLOW_STEP_ROLES_BY_STEP,
+      { stepUid: record?.id },
+      { presetModel: { workflowStepUid: record?.id } },
+    ),
     lookupChildPanel(
       comp,
       () => WORKFLOW_STEP_ATTACHMENT_TYPE,
       WORKFLOW_STEP_ATTACHMENT_TYPES_BY_STEP,
       { stepUid: record?.id },
+      { presetModel: { workflowStepUid: record?.id } },
     ),
-    lookupChildPanel(comp, () => WORKFLOW_STEP_ACTION_TYPE, WORKFLOW_STEP_ACTION_TYPES_BY_STEP, {
-      stepUid: record?.id,
-    }),
+    lookupChildPanel(
+      comp,
+      () => WORKFLOW_STEP_ACTION_TYPE,
+      WORKFLOW_STEP_ACTION_TYPES_BY_STEP,
+      { stepUid: record?.id },
+      { presetModel: { workflowStepUid: record?.id } },
+    ),
     // The people named on this step (workflow_steps_bio_data, the DBA's DDL of
     // 2026-11-07). The step cannot be deleted while anyone is linked.
     ...entityLinkPanels(comp, [WORKFLOW_STEP_PEOPLE_LINK], record?.id),
@@ -826,18 +848,26 @@ export const WORKFLOW_STEP = defineLookup({
               rowField: 'quantities',
               column: { field: 'quantities', header: 'Quantity' },
             },
+            // Typed in days and sent in seconds, which is what ttlSeconds holds,
+            // instead of asking for seconds (SRS gap review 16.2).
             {
               arg: 'ttlSeconds',
               gqlType: 'BigDecimal',
               field: {
-                label: 'Time to Live (seconds)',
-                hint: 'More than 0. 86400 is one day',
+                label: 'Bill valid for (days)',
+                hint: 'How long the bill can be paid. More than 0; 0.5 is half a day',
                 type: FieldType.decimal,
+                value: 1,
                 validations: [VALIDATOR_REQUIRED],
                 class: 'col-span-full',
               },
+              toArg: (days) => Math.round(Number(days) * SECONDS_PER_DAY),
               rowField: 'ttlSeconds',
-              column: { field: 'ttlSeconds', header: 'Time to Live (s)' },
+              column: {
+                field: 'ttlSeconds',
+                header: 'Valid for',
+                valueFn: (row: { ttlSeconds?: number | string }) => daysText(row?.ttlSeconds),
+              },
             },
           ],
         },
@@ -1136,6 +1166,10 @@ export const WORKFLOW_STEP_ACTION = defineLookup({
   pluralLabel: 'Workflow Step Actions',
   subtitle: 'The ways out of a step, and who may take each',
   icon: 'take_action',
+  // Saved, but the application desk never reads it: a step's actions come from
+  // Offered Actions. Out of the menu so nobody configures it in vain (SRS gap
+  // review 16.2).
+  hideFromMenu: true,
   baseFields: codedFields(),
   baseColumns: codedColumns,
   extraGqlFields: `
@@ -1206,6 +1240,8 @@ export const STEP_ACTION_ASSIGNEE = defineLookup({
   pluralLabel: 'Step Action Assignees',
   subtitle: 'The people an action is narrowed to, where it is not open to the whole role',
   icon: 'user_check',
+  // Not read by the application desk (SRS gap review 16.2).
+  hideFromMenu: true,
   baseFields: codedFields(),
   baseColumns: codedColumns,
   extraGqlFields: `
@@ -1251,6 +1287,9 @@ export const STEP_ACTION_EXECUTION = defineLookup({
   pluralLabel: 'Step Action Executions',
   subtitle: 'What was done on a route, newest first',
   icon: 'history',
+  // The older action log; Recorded Actions is the current one (SRS gap review
+  // 16.2). Out of the menu, so there is one log to read.
+  hideFromMenu: true,
   baseFields: [
     { key: 'id', type: FieldType.input, visible: false },
     {

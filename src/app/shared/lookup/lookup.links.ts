@@ -69,6 +69,12 @@ export interface EntityLinkField {
    * 'BigDecimal'`.
    */
   gqlType?: string;
+
+  /**
+   * Turns what was typed into what the mutation takes, where the two differ in
+   * unit, e.g. days typed and seconds sent. Left out, the value goes as typed.
+   */
+  toArg?: (typed: unknown) => unknown;
 }
 
 export interface EntityLinkConfig {
@@ -219,9 +225,13 @@ function linkBtn(
         closeAction$: close$,
 
         onSubmit: async (value: any) => {
+          const args = { ...value };
+          for (const extra of config.extraFields ?? []) {
+            if (extra.toArg && extra.arg in args) args[extra.arg] = extra.toArg(args[extra.arg]);
+          }
           await comp.fs.fetch({
             notify: true,
-            variables: { [config.ownerArg]: ownerUid, ...value },
+            variables: { [config.ownerArg]: ownerUid, ...args },
             mutation: documents.link,
             successFn: (res) => {
               entityLink$.next(res?.data);
