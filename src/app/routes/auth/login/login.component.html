@@ -1,8 +1,11 @@
+<!-- Split screen: the WHI brand panel on the left, the sign-in form on the
+     right. Below 900px the panel shrinks to a short banner above the form. -->
 <div class="login-page">
-  <div class="grid-bg" aria-hidden="true"></div>
+  <!-- Brand panel: who this is and what an account is for. -->
+  <aside class="brand-panel {{ animation }} --order-1" aria-labelledby="brand-heading">
+    <div class="brand-grid" aria-hidden="true"></div>
 
-  <div class="login-wrap">
-    <div class="login-brand {{ animation }} --order-1">
+    <div class="brand-top">
       <img class="brand-logo" src="{{ 'logo' | appVariables }}" alt="WHI logo" />
       <div class="brand-text">
         <span class="brand-name">{{ 'fullName' | appVariables }}</span>
@@ -10,51 +13,56 @@
       </div>
     </div>
 
-    <div class="login-head {{ animation }} --order-2">
-      <span class="kicker">Secure Access</span>
-      <h1>Welcome back.</h1>
-      <p>Sign in to manage land, projects, sales, leasing and billing in one record.</p>
+    <div class="brand-body">
+      <span class="kicker">REMIS</span>
+      <h2 id="brand-heading">From land registered to title deed issued, in one record.</h2>
+      <ul class="brand-points">
+        <li>
+          <mat-icon aria-hidden="true">home_work</mat-icon>
+          <span>Apply for a unit to buy, rent or lease</span>
+        </li>
+        <li>
+          <mat-icon aria-hidden="true">receipt_long</mat-icon>
+          <span>Pay your bills by GePG control number, mobile or card</span>
+        </li>
+        <li>
+          <mat-icon aria-hidden="true">timeline</mat-icon>
+          <span>Follow every application, step by step</span>
+        </li>
+      </ul>
     </div>
 
-    <div class="login-card {{ animation }} --order-3">
-      <span class="corner c1" aria-hidden="true"></span>
-      <span class="corner c2" aria-hidden="true"></span>
+    <p class="brand-foot">&copy; {{ currentYear }} Watumishi Housing Investments &middot; REMIS</p>
+  </aside>
 
-      <div class="card-head">
-        <div>
-          <h2>Account Sign In</h2>
-          <span class="sheet">REMIS &middot; Staff &amp; Partner Access</span>
-        </div>
-        <div class="seal" aria-hidden="true">
-          <svg viewBox="0 0 40 40" fill="none">
-            <circle cx="20" cy="20" r="17" stroke="var(--color-primary)" stroke-width="1.4" />
-            <path d="M12 24V15l8-5 8 5v9" stroke="var(--color-accent-green)" stroke-width="1.6" />
-            <circle cx="20" cy="20" r="2.2" fill="var(--color-secondary)" />
-          </svg>
-        </div>
+  <!-- Sign-in form. -->
+  <section class="form-panel" aria-labelledby="sign-in-heading">
+    <div class="form-wrap {{ animation }} --order-2">
+      <div class="form-head">
+        <span class="form-kicker">Secure access</span>
+        <h1 id="sign-in-heading">Sign in</h1>
+        <p>Use the email and password of your REMIS account.</p>
       </div>
 
-      <div class="card-body">
-        <app-form [fp]="formConfig" />
+      <app-form [fp]="formConfig" />
 
-        @if (errorMessage) {
-          <div class="login-error" role="alert" aria-live="polite">
-            <mat-icon aria-hidden="true">error_outline</mat-icon>
-            <span>{{ errorMessage }}</span>
-          </div>
-        }
-      </div>
+      @if (errorMessage) {
+        <div class="login-error" role="alert" aria-live="polite">
+          <mat-icon aria-hidden="true">error_outline</mat-icon>
+          <span>{{ errorMessage }}</span>
+        </div>
+      }
 
-      <mat-divider class="card-divider" />
-
-      <div class="card-links">
-        <a [routerLink]="['/auth', 'register']">Create an account</a>
+      <div class="form-links">
         <a [routerLink]="['/auth', 'reset']">Forgot password?</a>
       </div>
-    </div>
 
-    <p class="login-foot {{ animation }} --order-5">
-      &copy; {{ currentYear }} Watumishi Housing Investments &middot; REMIS
-    </p>
-  </div>
+      <mat-divider class="form-divider" />
+
+      <p class="form-register">
+        New to REMIS?
+        <a [routerLink]="['/auth', 'register']">Create an account</a>
+      </p>
+    </div>
+  </section>
 </div>
