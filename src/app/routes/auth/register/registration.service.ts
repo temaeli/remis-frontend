@@ -20,6 +20,12 @@ export interface RegistrationAnswer {
   ok: boolean;
   message: string;
   token?: string | null;
+  /**
+   * Once the account is made: the email and password just registered, so the
+   * code screen can sign the person straight in instead of sending them to
+   * sign in again. In memory only, for that one sign-in.
+   */
+  credentials?: { username: string; password: string };
 }
 
 interface RegistrationResponse {
@@ -73,8 +79,9 @@ export class RegistrationService {
     if (!verified.ok || !verified.token) return verified;
 
     const registered = await this.post(this.url, { ...details, otpToken: verified.token });
-    if (registered.ok) this.details.set(null);
-    return registered;
+    if (!registered.ok) return registered;
+    this.details.set(null);
+    return { ...registered, credentials: { username: details.email, password: details.password } };
   }
 
   /** Forgets what was typed, password included. */
