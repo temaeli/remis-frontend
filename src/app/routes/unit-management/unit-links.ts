@@ -4,11 +4,22 @@ import { BaseComponent } from '@shared/components/base-componet/base-component';
 import { FieldType } from '@shared/components/generic-form/field.interface';
 import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
 import { ContentParameter } from '@shared/components/view-component/view-interface';
-import { entityLinkPanels, EntityLinkConfig } from '@shared/lookup';
+import { entityLink$, entityLinkPanels, EntityLinkConfig } from '@shared/lookup';
 import { partyColumn, partyField } from '@routes/settings/party-links';
-import { paymentTypeField } from '@routes/settings/fee-types';
+import {
+  applicationTypeField,
+  paymentTypeField,
+  paymentTypeLabel,
+  UNIT_FEE_GROUP_KEYS,
+} from '@routes/settings/fee-types';
 import { addFindingBtn } from './inspection/inspection-findings';
 import { addItemBtn } from './inspection/inspection-items';
+
+/** 5000000 → "5,000,000"; blank when there is no amount. */
+const amountLabel = (amount: unknown): string =>
+  amount === null || amount === undefined || amount === ''
+    ? ''
+    : Number(amount).toLocaleString('en-US', { maximumFractionDigits: 2 });
 
 /**
  * What a unit links to, from both ends — the same shape `project-asset.ts` uses
@@ -1243,7 +1254,27 @@ const UNIT_LINKS: EntityLinkConfig[] = [
     icon: 'receipt',
     permission: 'UNIT_FEE',
     optionsQuery: ALL_FEE,
-    extraFields: [paymentTypeField()],
+    // Each fee is set for one application type: an applicant is offered only
+    // the fees of the service's type. The backend returns them ordered by type,
+    // then payment type, then amount, and the first two columns merge equal
+    // cells, so the list reads as groups.
+    extraFields: [applicationTypeField(), paymentTypeField()],
+    extraGqlFields: UNIT_FEE_GROUP_KEYS,
+    targetGqlFields: `
+      id
+      assignedNumber
+      name
+      amount
+    `,
+    columns: [
+      'index',
+      applicationTypeField().column!,
+      paymentTypeField().column!,
+      'fee.assignedNumber as Assigned Number',
+      'fee.name as Fee',
+      { field: 'fee.amount', header: 'Amount', valueFn: (row: any) => amountLabel(row?.fee?.amount) },
+      'actions',
+    ],
   },
   {
     entity: 'UnitGfsCode',
@@ -2552,7 +2583,10 @@ const LINKS_BY_RECORD: Record<string, EntityLinkConfig[]> = {
       icon: 'domain',
       permission: 'UNIT_FEE',
       optionsQuery: ALL_UNIT,
-      extraFields: [paymentTypeField()],
+      // Ordered by unit, then application type, then payment type; the type
+      // columns merge equal cells within each unit.
+      extraFields: [applicationTypeField(), paymentTypeField()],
+      extraGqlFields: UNIT_FEE_GROUP_KEYS,
     },
   ],
   GfsCode: [
@@ -3443,6 +3477,72 @@ export const unitLinkPanelsOf = (
 
 /** Every kind of link a unit can have, for its "Link to…" menu. */
 export const unitLinkConfigs = (): EntityLinkConfig[] => UNIT_LINKS;
+
+/**
+ * `unitFeeGroups`: a unit's fees grouped by application type, then payment
+ * type, each group with its fees, how many and their total. Every argument is
+ * optional on the backend: left out, every unit, type or payment type.
+ */
+export const UNIT_FEE_GROUPS = gql`
+  query unitFeeGroups($unitUid: String, $applicationType: ApplicationType, $paymentType: PaymentType) {
+    unitFeeGroups(unitUid: $unitUid, applicationType: $applicationType, paymentType: $paymentType) {
+      unitUid
+      unitName
+      unitAssignedNumber
+      applicationType
+      paymentType
+      applicationGroup
+      feeCount
+      totalAmount
+      fees {
+        uid
+        fee {
+          id
+          name
+          amount
+        }
+      }
+    }
+  }
+`;
+
+/**
+ * The unit's fees as groups — one row per application type and payment type,
+ * the application type cells merged — shown beside the Fees panel. Reloads
+ * when a fee is linked or unlinked.
+ */
+export const unitFeeGroupsPanel = (unitUid?: string): ContentParameter =>
+  ({
+    type: 'table',
+    name: 'Fee Groups',
+    label: 'Fee Groups',
+    icon: 'receipt',
+    permissions: ['ROLE_VIEW_ALL_UNIT_FEE', 'ROLE_VIEW_UNIT_FEE'],
+    keyColumns: [
+      'index',
+      applicationTypeField().column!,
+      {
+        field: 'paymentType',
+        header: 'Payment Type',
+        valueFn: (row: any) => paymentTypeLabel(row?.paymentType),
+      },
+      {
+        field: 'fees',
+        header: 'Fees',
+        valueFn: (row: any) =>
+          (row?.fees ?? [])
+            .map((link: any) => {
+              const amount = amountLabel(link?.fee?.amount);
+              return amount ? `${link?.fee?.name} (${amount})` : link?.fee?.name;
+            })
+            .join(', '),
+      },
+      { field: 'feeCount', header: 'Count' },
+      { field: 'totalAmount', header: 'Total', valueFn: (row: any) => amountLabel(row?.totalAmount) },
+    ],
+    reloadActions$: [entityLink$],
+    fetchParameter: { query: UNIT_FEE_GROUPS, variables: { unitUid } },
+  }) as ContentParameter;
 
 /**
  * The panel appended to one record's detail page, listing what it is linked to

@@ -15,6 +15,7 @@ import { BaseComponent } from '@shared/components/base-componet/base-component';
 import { ContentParameter } from '@shared/components/view-component/view-interface';
 import {
   recordLinkPanels,
+  unitFeeGroupsPanel,
   unitLinkConfigs,
   unitLinkPanelsOf,
 } from '@routes/unit-management/unit-links';
@@ -281,7 +282,12 @@ function unitTabs(comp: BaseComponent, record?: Lookup): ContentParameter[] {
   const grouped = new Set(UNIT_TAB_GROUPS.flatMap((g) => g.kinds));
   const groups = UNIT_TAB_GROUPS.map((g) => ({
     ...g,
-    panels: unitLinkPanelsOf(comp, unitUid, g.kinds.filter(has)),
+    panels: [
+      ...unitLinkPanelsOf(comp, unitUid, g.kinds.filter(has)),
+      // The unit's fees again, grouped by application type and payment type
+      // with their totals, right after the Fees panel's group.
+      ...(g.kinds.includes('UnitFee') && has('UnitFee') ? [unitFeeGroupsPanel(unitUid)] : []),
+    ],
   })).filter((g) => g.panels.length);
 
   const otherKinds = [

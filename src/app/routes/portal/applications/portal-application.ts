@@ -293,11 +293,18 @@ export class PortalApplication extends BaseComponent implements OnInit {
             {
               key: 'feeUid',
               label: 'Fee',
-              hint: 'The fees set on the unit you chose',
+              hint: 'The fees set on the unit you chose, for this service',
               type: FieldType.select,
               optionsVariables: {
                 valueKey: 'id',
-                fetchParameter: { query: APPLICATION_UNIT_FEES, variables: { unitUid: unitUid$ } },
+                // Only the unit's fees for the draft's application type.
+                fetchParameter: {
+                  query: APPLICATION_UNIT_FEES,
+                  variables: {
+                    unitUid: unitUid$,
+                    applicationType: app.workflowDefinition?.applicationType ?? null,
+                  },
+                },
                 mapFunction: (fee: ApplicationFee) => ({
                   ...fee,
                   label: fee.amount != null ? `${fee.name} — TZS ${money(fee.amount)}` : fee.name,

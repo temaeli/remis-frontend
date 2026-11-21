@@ -13,6 +13,7 @@ import {
   statusLabel,
 } from '../billing/billing-search/billing-search.config';
 import { paymentTypeLabel } from '@routes/settings/fee-types';
+import { applicationTypeLabel } from '@routes/workflow-management/application-types';
 
 import { priorityLabel } from './priorities';
 
@@ -369,6 +370,7 @@ const UNIT_FEES: SearchTable = {
     `id
     uid: id
     paymentType
+    applicationType
     unit { ${ref} assignedNumber }
     fee { ${ref} amount }`,
   ),
@@ -383,6 +385,11 @@ const UNIT_FEES: SearchTable = {
     'unit.name as Unit',
     'fee.name as Fee',
     { field: 'fee.amount', header: 'Amount', valueFn: (r) => money(r?.fee?.amount) },
+    {
+      field: 'applicationType',
+      header: 'Application Type',
+      valueFn: (r) => applicationTypeLabel(r?.applicationType),
+    },
     { field: 'paymentType', header: 'Payment', valueFn: (r) => paymentTypeLabel(r?.paymentType) },
   ],
 };

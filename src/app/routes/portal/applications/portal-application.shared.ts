@@ -127,8 +127,8 @@ export interface ApplicationFee {
 }
 
 export const APPLICATION_UNIT_FEES = gql`
-  query applicationUnitFees($unitUid: String) {
-    applicationUnitFees(unitUid: $unitUid) {
+  query applicationUnitFees($unitUid: String, $applicationType: ApplicationType) {
+    applicationUnitFees(unitUid: $unitUid, applicationType: $applicationType) {
       id
       name
       amount

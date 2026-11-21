@@ -1,6 +1,10 @@
 import { FieldType } from '@shared/components/generic-form/field.interface';
 import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
 import { EntityLinkField } from '@shared/lookup';
+import {
+  APPLICATION_TYPE_OPTIONS,
+  applicationTypeLabel,
+} from '@routes/workflow-management/application-types';
 
 /**
  * The kind of a fee and how a fee is paid on a unit — the database enums
@@ -94,7 +98,11 @@ export const feeTypeLabel = (value?: string | null): string =>
 export const paymentTypeLabel = (value?: string | null): string =>
   PAYMENT_TYPE_OPTIONS.find((option) => option.value === value)?.label ?? value ?? '';
 
-/** How the fee is paid on the unit: an argument to `linkUnitFee`, a select and a column. */
+/**
+ * How the fee is paid on the unit: an argument to `linkUnitFee`, a select and a
+ * column. The column merges equal cells on `paymentGroup` (unit, application
+ * type and payment type as one key), so it groups within an application type.
+ */
 export const paymentTypeField = (): EntityLinkField => ({
   arg: 'paymentType',
   rowField: 'paymentType',
@@ -110,8 +118,42 @@ export const paymentTypeField = (): EntityLinkField => ({
     class: 'col-span-full',
   },
   column: {
-    field: 'paymentType',
+    field: 'paymentGroup',
     header: 'Payment Type',
+    grouped: true,
     valueFn: (row: { paymentType?: string }) => paymentTypeLabel(row?.paymentType),
   },
 });
+
+/**
+ * Which kind of application the fee is charged on (`units_fees.application_types`,
+ * DBA 2026-11-21): an argument to `linkUnitFee`, a select and a column. An
+ * applicant is offered only the unit's fees for the type of the service they
+ * apply for. The column merges equal cells on `applicationGroup` (unit and
+ * type as one key), so it groups within a unit.
+ */
+export const applicationTypeField = (): EntityLinkField => ({
+  arg: 'applicationType',
+  rowField: 'applicationType',
+  gqlType: 'ApplicationType',
+  field: {
+    label: 'Application Type',
+    hint: 'The kind of application this fee is charged on, e.g. Sales or Rent',
+    type: FieldType.select,
+    options: APPLICATION_TYPE_OPTIONS,
+    validations: [VALIDATOR_REQUIRED],
+    class: 'col-span-full',
+  },
+  column: {
+    field: 'applicationGroup',
+    header: 'Application Type',
+    grouped: true,
+    valueFn: (row: { applicationType?: string }) => applicationTypeLabel(row?.applicationType),
+  },
+});
+
+/** The keys the grouped fee columns merge on, asked for alongside the link. */
+export const UNIT_FEE_GROUP_KEYS = `
+  applicationGroup
+  paymentGroup
+`;
