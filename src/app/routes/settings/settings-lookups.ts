@@ -49,6 +49,7 @@ import {
 import { businessNameTinsPanel, personTinsPanel } from './tin-links';
 import { businessNameAddressPanel, personAddressPanel } from './contact-addresses';
 import { personDeclarationsPanel } from './person-declarations';
+import { personInternalServicesPanel } from './person-internal-services';
 import { billSettingPeoplePanel, personBillSettingsPanel } from './bill-setting-people';
 import { billSettingFinancialYearsPanel } from './bill-setting-financial-years';
 import { billSettingIdentityTypesPanel } from './bill-setting-identity-types';
@@ -614,6 +615,9 @@ export const PERSON = defineLookup({
     // Where GePG's CustId reads a TIN from, when the bill's identity type
     // means TIN.
     personTinsPanel(comp, record?.id),
+    // The internal services the person is attached to, and since when
+    // (bio_data_internal_servce_types, DBA 2026-11-22).
+    personInternalServicesPanel(comp, record?.id),
     // Which automatic bill settings are raised for this person, and the control
     // number those renewals reuse. Without the number the run skips them.
     personBillSettingsPanel(comp, record?.id),
