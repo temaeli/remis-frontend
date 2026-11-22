@@ -6,16 +6,19 @@
         class="absolute rounded-[inherit] top-0 left-0 size-full opacity-15
          !bg-{{ data?.confirmButtonColor ?? 'primary' }}-600"
       ></div>
-      @if (!!data?.icon) {
-        <app-icon
-          [icon]="data?.icon"
-          class="{{ 'inline-block has-icon-full size-12' | mergeClasses: data?.iconClass }}"
-        />
+      @if (data?.imgSrc) {
+        <img [src]="data?.imgSrc" alt="" class="w-12 h-12 object-contain" />
       } @else {
-        <img
-          [src]="data?.imgSrc ?? '/assets/images/delete.png'"
-          alt="Confirmation"
-          class="w-12 h-12 object-contain"
+        <!-- With no icon given: a bin for a red (destructive) confirm, a
+             question mark otherwise. The old fallback image,
+             /assets/images/delete.png, does not exist, so the circle was empty. -->
+        <app-icon
+          [icon]="data?.icon || (data?.confirmButtonColor === 'red' ? 'delete_outline' : 'help_outline')"
+          class="{{ 'inline-block has-icon-full size-12' | mergeClasses: data?.iconClass }}"
+          [class.text-primary-600]="!data?.confirmButtonColor || data?.confirmButtonColor === 'primary'"
+          [class.text-secondary-600]="data?.confirmButtonColor === 'secondary'"
+          [class.text-red-600]="data?.confirmButtonColor === 'red'"
+          [class.text-green-600]="data?.confirmButtonColor === 'green'"
         />
       }
     </div>
@@ -36,7 +39,10 @@
   <!-- Message -->
   <p class="text-sm text-gray-600 text-center mb-6 leading-relaxed" [innerHTML]="data?.message"></p>
 
-  <!-- Action Buttons -->
+  <!-- Action Buttons. The confirm button's colour is one binding per colour:
+       the blue was bound twice, and the second binding ("is it 'primary'?")
+       took the blue away from every confirm that names no colour, leaving
+       white text on a near-white button. -->
   @if (data?.confirmText) {
     <div class="flex gap-3">
       <button
@@ -54,9 +60,10 @@
           'flex-1 !text-white !py-2.5 !rounded-lg !font-medium !shadow-sm transition-colors '
             | mergeClasses: data?.confirmButtonClass
         }}"
-        [class.!bg-primary-600]="!data?.confirmButtonColor"
-        [class.!bg-primary-600]="data?.confirmButtonColor === 'primary'"
+        [class.!bg-primary-600]="!data?.confirmButtonColor || data?.confirmButtonColor === 'primary'"
+        [class.hover:!bg-primary-700]="!data?.confirmButtonColor || data?.confirmButtonColor === 'primary'"
         [class.!bg-secondary-600]="data?.confirmButtonColor === 'secondary'"
+        [class.hover:!bg-secondary-700]="data?.confirmButtonColor === 'secondary'"
         [class.!bg-red-600]="data?.confirmButtonColor === 'red'"
         [class.hover:!bg-red-700]="data?.confirmButtonColor === 'red'"
         [class.!bg-green-600]="data?.confirmButtonColor === 'green'"
