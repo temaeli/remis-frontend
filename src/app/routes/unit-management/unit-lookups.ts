@@ -2,16 +2,9 @@ import { gql } from '@apollo/client/core';
 
 import { FieldConfig, FieldType } from '@shared/components/generic-form/field.interface';
 import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
-import {
-  defineLookup,
-  EntityLinkConfig,
-  entityLinkPanels,
-  lookupRefGqlFields,
-  LookupModule,
-} from '@shared/lookup';
+import { defineLookup, lookupRefGqlFields, LookupModule } from '@shared/lookup';
 
 import { recordLinkPanels } from './unit-links';
-import { MOVE_IN_FIELDS, MOVE_OUT_FIELDS } from '@routes/settings/inventory-lookups';
 import { readingLinkPanels } from './reading-links';
 import {
   checklistTypeColumn,
@@ -39,39 +32,6 @@ const ALL_SUBCATEGORIES = gql`
   }
 `;
 
-/** Declared here rather than imported: the inventory registry sits in settings. */
-const ALL_INVENTORIES = gql`
-  query allInventories {
-    allInventories {
-      id
-      name
-    }
-  }
-`;
-
-/**
- * The inventory items handed over at a move-in, or checked at a move-out.
- *
- * The same rows the inventory's own page shows, read from this end. They carry
- * the person, the reference and the quantity either way -- every one of those
- * is NOT NULL, so this side has to ask for them too or the link is refused.
- */
-const inventoryLink = (entity: 'InventoryEntry' | 'InventoryExit'): EntityLinkConfig => {
-  const isEntry = entity === 'InventoryEntry';
-  return {
-    entity,
-    byOwnerQuery: isEntry ? 'inventoryEntriesByEntry' : 'inventoryExitsByExit',
-    ownerArg: isEntry ? 'entryUid' : 'exitUid',
-    targetArg: 'inventoryUid',
-    field: 'inventory',
-    label: 'Inventory Item',
-    pluralLabel: 'Inventory Items',
-    icon: 'store',
-    permission: isEntry ? 'INVENTORY_ENTRY' : 'INVENTORY_EXIT',
-    optionsQuery: ALL_INVENTORIES,
-    extraFields: isEntry ? MOVE_IN_FIELDS : MOVE_OUT_FIELDS,
-  };
-};
 
 /**
  * The unit module — `modules.unit` on the backend. Everything that happens to a
@@ -220,10 +180,10 @@ export const ENTRY = defineLookup({
   ],
   extraColumns: [{ field: 'enteredAt', header: 'Entered at' }],
   // The join read from this side — which units this record applies to.
-  extraContents: (comp, record) => [
-    ...recordLinkPanels(comp, 'Entry', record?.id),
-    ...entityLinkPanels(comp, [inventoryLink('InventoryEntry')], record?.id),
-  ],
+  // Inventory items are no longer handed over against an Entry: since the
+  // DBA's table of 2026-11-22 a stock move-in is a dated record on the item
+  // (Settings → Fixtures & Stock → the item → Move-ins).
+  extraContents: (comp, record) => [...recordLinkPanels(comp, 'Entry', record?.id)],
 });
 
 export const EVICTION = defineLookup({
@@ -292,10 +252,8 @@ export const EXIT = defineLookup({
   ],
   extraColumns: [{ field: 'exitedAt', header: 'Exited at' }],
   // The join read from this side — which units this record applies to.
-  extraContents: (comp, record) => [
-    ...recordLinkPanels(comp, 'Exit', record?.id),
-    ...entityLinkPanels(comp, [inventoryLink('InventoryExit')], record?.id),
-  ],
+  // As for Entry: stock move-outs are dated records on the inventory item.
+  extraContents: (comp, record) => [...recordLinkPanels(comp, 'Exit', record?.id)],
 });
 
 export const HANDOVER = defineLookup({
