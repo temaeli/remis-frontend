@@ -184,13 +184,33 @@ const ALL_CORE_ATTACHMENTS = gql`
 `;
 
 /**
+ * Fills the select on the project pictures form: `projects_attachments` takes
+ * IMAGE documents only, and the backend refuses any other type.
+ */
+const IMAGE_CORE_ATTACHMENTS = gql`
+  query imageCoreAttachments {
+    coreAttachmentsByType(attachmentType: IMAGE) {
+      id
+      name
+    }
+  }
+`;
+
+/**
  * The six link tables, keyed by the thing a document hangs off.
  *
  * Each is one row of the same shape: the backend named the read
  * `coreAttachmentsBy<Owner>` and the mutations `link`/`unlink CoreAttachment<Owner>`,
  * so only the owner's own argument and label differ.
  */
-export type AttachmentOwner = 'asset' | 'bioData' | 'businessName' | 'process' | 'task' | 'unit';
+export type AttachmentOwner =
+  | 'asset'
+  | 'bioData'
+  | 'businessName'
+  | 'process'
+  | 'task'
+  | 'unit'
+  | 'project';
 
 const linkConfig = (
   entitySuffix: string,
@@ -235,6 +255,15 @@ const ATTACHMENT_LINKS: Record<AttachmentOwner, EntityLinkConfig> = {
   process: linkConfig('Process', 'coreAttachmentsByProcess', 'processUid'),
   task: linkConfig('Task', 'coreAttachmentsByTask', 'taskUid'),
   unit: linkConfig('Unit', 'coreAttachmentsByUnit', 'unitUid'),
+  // projects_attachments: the pictures the portal shows on a project's card
+  // and gallery. IMAGE documents only.
+  project: {
+    ...linkConfig('Project', 'coreAttachmentsByProject', 'projectUid'),
+    label: 'Picture',
+    pluralLabel: 'Pictures',
+    icon: 'image',
+    optionsQuery: IMAGE_CORE_ATTACHMENTS,
+  },
 };
 
 /**
