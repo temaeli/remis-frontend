@@ -17,6 +17,7 @@ import {
 } from './project-actions';
 import { newProjectBtn } from './project-register';
 import { recordLinkConfigs, recordLinkPanels } from '@routes/unit-management/unit-links';
+import { coreAttachmentPanels } from '@routes/settings/attachment-lookups';
 import { BaseComponent } from '@shared/components/base-componet/base-component';
 import { MORE_BTN } from '@shared/components/data-grid/data-grid.constants';
 import { ContentParameter } from '@shared/components/view-component/view-interface';
@@ -219,6 +220,7 @@ export const REGISTRY_PROJECT = defineLookup({
     return [
       tabGroup('Plan', 'assignment', [projectTasksPanel(comp, record, 'tasks')]),
       tabGroup('People', 'users', [projectPeoplePanel(comp, record)]),
+      tabGroup('Pictures', 'image', coreAttachmentPanels(comp, 'project', projectUid)),
       tabGroup('Places', 'place', [
         projectAssetsPanel(comp, projectUid),
         ...entityLinkPanels(comp, PROJECT_STREET_LINK, projectUid),
