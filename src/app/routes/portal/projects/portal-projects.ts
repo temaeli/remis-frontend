@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, OnInit, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 
 import { BaseComponent } from '@shared/components/base-componet/base-component';
+import { NoContentComponent } from '@shared/components/no-content/no-content.component';
 import { PageHeaderComponent } from '@shared/components/page-header/page-header.component';
 import { APPLICATION_PROJECTS, ApplicationProject } from '../applications/apply-fields';
 import {
@@ -18,27 +20,26 @@ interface ProjectCard extends ApplicationProject {
 
 /**
  * Where an applicant lands after signing in: the projects with units open for
- * applications, as boxes. Each opens the project's page, where its house types,
- * buildings, units and pictures are shown and a unit is applied for.
+ * applications, as boxes, in the system's page header, empty state and buttons.
+ * Each opens the project's page, where its houses are previewed and a unit is
+ * applied for.
  */
 @Component({
   selector: 'app-portal-projects',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHeaderComponent, MatIconModule, RouterLink],
+  imports: [PageHeaderComponent, NoContentComponent, MatButtonModule, MatIconModule, RouterLink],
   template: `
-    <div class="size-full flex-1 flex flex-col gap-4 overflow-y-auto pb-6">
+    <div class="size-full flex-1 flex flex-col gap-3 overflow-y-auto pb-6">
       <page-header [title]="title" [subtitle]="subtitle" />
 
       @if (loading()) {
-        <p class="rounded-lg bg-white p-6 text-sm text-gray-600" role="status">Loading the projects…</p>
+        <no-content label="Loading the projects…" icon="apartment" [slim]="true" />
       } @else if (!projects().length) {
-        <p class="rounded-lg bg-white p-6 text-sm text-gray-600" role="status">
-          No project has units open for applications at the moment. Please check again later.
-        </p>
+        <no-content label="No project has units open for applications at the moment. Please check again later." icon="apartment" />
       } @else {
-        <ul class="m-0 p-0 list-none grid gap-5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+        <ul class="m-0 p-0 list-none grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
           @for (project of projects(); track project.id) {
-            <li class="flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm border border-gray-100">
+            <li class="flex flex-col overflow-hidden rounded-lg bg-white">
               <div class="relative h-44 bg-gradient-to-br from-primary-800 to-primary-500">
                 @if (project.picture) {
                   <img class="absolute inset-0 size-full object-cover" [src]="project.picture" [alt]="'Picture of ' + project.name" />
@@ -46,21 +47,17 @@ interface ProjectCard extends ApplicationProject {
                   <mat-icon class="absolute inset-0 m-auto !size-16 !text-[64px] text-white/40" aria-hidden="true">apartment</mat-icon>
                 }
               </div>
-              <div class="flex flex-1 flex-col gap-2 p-5">
-                <h2 class="m-0 text-lg font-semibold text-gray-900">{{ project.name }}</h2>
+              <div class="flex flex-1 flex-col gap-1 p-4">
+                <h2 class="m-0 text-base font-semibold text-gray-900">{{ project.name }}</h2>
                 @if (project.assignedNumber) {
                   <p class="m-0 text-xs text-gray-500">{{ project.assignedNumber }}</p>
                 }
                 <p class="m-0 text-sm text-gray-700">
                   <b>{{ project.units }}</b> {{ project.units === 1 ? 'unit' : 'units' }} open for applications
                 </p>
-                <a
-                  class="mt-auto inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white no-underline hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  [routerLink]="[project.id]"
-                  [attr.aria-label]="'View project ' + project.name"
-                >
+                <a mat-flat-button color="primary" class="!mt-3 self-start" [routerLink]="[project.id]" [attr.aria-label]="'View project ' + project.name">
                   View project
-                  <mat-icon class="!size-5 !text-[20px]" aria-hidden="true">arrow_forward</mat-icon>
+                  <mat-icon iconPositionEnd>arrow_forward</mat-icon>
                 </a>
               </div>
             </li>
