@@ -93,13 +93,15 @@ export class PortalApplications extends BaseComponent implements OnInit {
   /** The services offered in the modal, by id, so the form can tell what each one asks for. */
   private readonly services = new Map<string, ApplicationService>();
 
+  // No Apply here: an applicant applies for a unit from its project's page
+  // (Projects), where the unit, service and fee are chosen by previewing them.
   override actionButtons: ActionButton[] = [
     {
-      icon: 'add',
-      label: 'Apply',
-      toolTip: 'Start an application. It is saved as a draft, and you submit it from its page',
+      icon: 'apartment',
+      label: 'Browse projects',
+      toolTip: 'Choose a project and apply for one of its units',
       class: 'btn-add-primary',
-      click: () => this.openApplyModal(),
+      click: () => void this.router.navigate(['/portal/projects']),
       permissions: ['ROLE_CREATE_APPLICATION'],
     },
   ];
@@ -141,31 +143,36 @@ export class PortalApplications extends BaseComponent implements OnInit {
       },
     ],
     gridData: this.rows$,
-    noContentLabel: 'You have no applications yet. Use Apply to start one; you submit it from its page.',
+    noContentLabel: 'You have no applications yet. Open Projects, choose a unit and apply for it.',
   };
 
   ngOnInit(): void {
     this.loadApplications();
     this.subs.add(application$.subscribe(() => this.loadApplications()));
-    this.applyForChosenUnit();
+    void this.applyForChosenUnit();
   }
 
   /**
    * A unit chosen with Apply on the home page — named in the link (?unit=), or
-   * kept while its applicant signed in or finished their profile — opens the
-   * Apply form with that unit filled in.
+   * kept while its applicant signed in or finished their profile — opens its
+   * project's page with that unit selected, where it is applied for.
    */
-  private applyForChosenUnit(): void {
+  private async applyForChosenUnit(): Promise<void> {
     if (this.feedback) return;
     const fromLink = this.route.snapshot.queryParamMap.get('unit');
     const kept = takeUnitToApplyFor();
     const unitUid = fromLink || kept;
     if (!unitUid) return;
-    if (fromLink) {
+    const place = await this.placeOf(unitUid);
+    if (place) {
+      void this.router.navigate(['/portal/projects', place.projectUid], {
+        queryParams: { unit: unitUid },
+        replaceUrl: true,
+      });
+    } else if (fromLink) {
+      // No longer open: stay on the applications, without the stale link.
       void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
     }
-    // After the page has drawn, so the modal does not open mid-render.
-    setTimeout(() => void this.openApplyModal(unitUid));
   }
 
   /**
