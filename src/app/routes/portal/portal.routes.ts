@@ -10,10 +10,24 @@ import { profileCompleteGuard } from './profile/profile-complete.guard';
  * kept on their profile until it is complete. Add it to any new portal page.
  */
 export const PORTAL_ROUTES: TypedRoutes = [
+  // An applicant lands on the projects: they choose a project, preview its
+  // houses and units, and apply for a unit there.
   {
     path: '',
-    redirectTo: 'dashboard',
+    redirectTo: 'projects',
     pathMatch: 'full',
+  },
+  {
+    path: 'projects',
+    canActivate: [profileCompleteGuard],
+    data: { isMenu: true, name: 'Projects', icon: 'apartment', visibleFor: ['external'] },
+    loadComponent: () => import('./projects/portal-projects').then((m) => m.PortalProjects),
+  },
+  {
+    path: 'projects/:id',
+    canActivate: [profileCompleteGuard],
+    data: { isMenu: false, name: 'Project', visibleFor: ['external'] },
+    loadComponent: () => import('./projects/portal-project').then((m) => m.PortalProject),
   },
   {
     path: 'dashboard',
