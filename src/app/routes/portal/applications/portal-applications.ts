@@ -24,6 +24,7 @@ import {
   money,
   statusClass,
 } from './portal-application.shared';
+import { MY_BUSINESS_NAMES } from '../profile/profile.graphql';
 
 /** A service open for applications: an approved workflow. */
 interface ApplicationService {
@@ -138,8 +139,9 @@ const application$ = new Subject<Application | undefined>();
  * opens a modal where they choose, in turn, the project, the unit type, the
  * unit, one of the fees set on it, and the service (rent, lease, hire, buy,
  * reserve), then describe what they want. That saves a <b>draft</b> and opens
- * it: the unit is linked and reserved or booked as before, but the work on it
- * does not start until they press Submit Application on its page
+ * it: a lease takes a time-bound unit hold, while purchase booking or reservation
+ * starts on submission. The workflow itself starts when they press Submit Application
+ * on its page
  * ({@link PortalApplication}), which asks for nothing more.
  *
  * {@link PortalComplaints} is the same page for complaints and other feedback,
@@ -354,6 +356,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
               }),
             },
             validations: [VALIDATOR_REQUIRED],
+            showWhen: [{ key: 'workflowDefinitionUid', checker: (id: unknown) => !!chosen(id)?.booksUnit }],
             class: 'col-span-full',
           },
         ];
@@ -378,16 +381,90 @@ export class PortalApplications extends BaseComponent implements OnInit {
         },
       },
       validations: [VALIDATOR_REQUIRED],
+      onChange: (value: unknown, form?: FormGroup) => {
+        const service = chosen(value);
+        if (!service?.booksUnit) form?.get('feeUid')?.setValue(null);
+        if (service?.applicationType !== 'LEASE') {
+          clear(form, 'tenantBusinessNameUid', 'intendedUse', 'leaseStart', 'leaseEnd',
+            'monthlyRent', 'securityDeposit', 'escalationPercent', 'billingFrequency');
+        }
+      },
       class: 'col-span-full',
     };
 
+    const leaseVisible = [
+      { key: 'workflowDefinitionUid', checker: (id: unknown) => chosen(id)?.applicationType === 'LEASE' },
+    ];
+    const leaseFields: FieldConfig[] = this.feedback ? [] : [
+      {
+        key: 'tenantType',
+        label: 'Tenant Type',
+        type: FieldType.select,
+        options: [
+          { label: 'Individual', value: 'INDIVIDUAL' },
+          { label: 'Organization', value: 'ORGANIZATION' },
+        ],
+        value: 'INDIVIDUAL',
+        showWhen: leaseVisible,
+        validations: [VALIDATOR_REQUIRED],
+        class: 'col-span-full',
+      },
+      {
+        key: 'tenantBusinessNameUid',
+        label: 'Organization',
+        hint: 'Choose the registered business that will hold the lease',
+        type: FieldType.select,
+        optionsVariables: {
+          valueKey: 'uid',
+          fetchParameter: { query: MY_BUSINESS_NAMES },
+          mapFunction: (business: { uid: string; name: string }) => ({
+            ...business, label: business.name, value: business.uid,
+          }),
+        },
+        showWhen: [
+          ...leaseVisible,
+          { key: 'tenantType', value: 'ORGANIZATION', combination: 'and' },
+        ],
+        validations: [VALIDATOR_REQUIRED],
+        class: 'col-span-full',
+      },
+      {
+        key: 'intendedUse',
+        label: 'Intended Use',
+        type: FieldType.textarea,
+        rows: 3,
+        validations: [VALIDATOR_REQUIRED],
+        showWhen: leaseVisible,
+        class: 'col-span-full',
+      },
+      { key: 'leaseStart', label: 'Lease Start', type: FieldType.date, validations: [VALIDATOR_REQUIRED], showWhen: leaseVisible },
+      { key: 'leaseEnd', label: 'Lease End', type: FieldType.date, validations: [VALIDATOR_REQUIRED], showWhen: leaseVisible },
+      { key: 'monthlyRent', label: 'Monthly Rent (TZS)', type: FieldType.decimal, min: 0.01, validations: [VALIDATOR_REQUIRED], showWhen: leaseVisible },
+      { key: 'securityDeposit', label: 'Security Deposit (TZS)', type: FieldType.decimal, min: 0, validations: [VALIDATOR_REQUIRED], showWhen: leaseVisible },
+      { key: 'escalationPercent', label: 'Annual Rent Escalation (%)', type: FieldType.decimal, min: 0, showWhen: leaseVisible },
+      {
+        key: 'billingFrequency',
+        label: 'Rent Billing Frequency',
+        type: FieldType.select,
+        options: [
+          { label: 'Monthly', value: 'MONTHLY' },
+          { label: 'Quarterly', value: 'QUARTERLY' },
+          { label: 'Semi-annual', value: 'SEMI_ANNUAL' },
+          { label: 'Annual', value: 'ANNUAL' },
+        ],
+        validations: [VALIDATOR_REQUIRED],
+        showWhen: leaseVisible,
+      },
+    ];
+
     const formParameter: FormParameters = {
       title: this.modalTitle,
-      model: preset,
+      model: { ...preset, tenantType: 'INDIVIDUAL' },
       closeAction$: application$,
       fields: [
         ...unitFields,
         serviceField,
+        ...leaseFields,
         {
           key: 'description',
           label: 'Description',
@@ -405,6 +482,15 @@ export class PortalApplications extends BaseComponent implements OnInit {
         description?: string;
         unitUid?: string;
         feeUid?: string;
+        tenantType?: string;
+        tenantBusinessNameUid?: string;
+        intendedUse?: string;
+        leaseStart?: string;
+        leaseEnd?: string;
+        monthlyRent?: number;
+        securityDeposit?: number;
+        escalationPercent?: number;
+        billingFrequency?: string;
       }) => {
         const service = chosen(value?.workflowDefinitionUid);
         if (this.feedback) {
@@ -429,7 +515,18 @@ export class PortalApplications extends BaseComponent implements OnInit {
             workflowDefinitionUid: value?.workflowDefinitionUid,
             description: value?.description,
             unitUid: service?.needsUnit ? value?.unitUid : null,
-            feeUid: service?.needsUnit ? value?.feeUid : null,
+            feeUid: service?.booksUnit ? value?.feeUid : null,
+            leaseDetails: service?.applicationType === 'LEASE' ? {
+              unitUid: value?.unitUid,
+              tenantBusinessNameUid: value?.tenantType === 'ORGANIZATION' ? value?.tenantBusinessNameUid : null,
+              intendedUse: value?.intendedUse,
+              leaseStart: value?.leaseStart,
+              leaseEnd: value?.leaseEnd,
+              monthlyRent: value?.monthlyRent,
+              securityDeposit: value?.securityDeposit,
+              escalationPercent: value?.escalationPercent,
+              billingFrequency: value?.billingFrequency,
+            } : null,
           },
           successFn: (res: any) => {
             application$.next(res?.data);

@@ -23,6 +23,27 @@ export interface Application {
   };
   /** The unit(s) the application is about, for rent, lease, hire, buy and reserve. */
   linkedUnits?: { id: string; name?: string; assignedNumber?: string; area?: number }[];
+  selectedFee?: { id: string; name?: string; amount?: number } | null;
+  leaseDetails?: {
+    id?: string;
+    tenantType?: string;
+    tenantBusinessName?: { uid?: string; name?: string } | null;
+    intendedUse?: string;
+    leaseStart?: string;
+    leaseEnd?: string;
+    monthlyRent?: number;
+    securityDeposit?: number;
+    escalationPercent?: number;
+    billingFrequency?: string;
+    status?: string;
+  } | null;
+  completedPurchase?: {
+    id: string;
+    assignedNumber?: string;
+    name?: string;
+    purchasedAt?: string;
+    purchasedAmount?: number;
+  } | null;
 }
 
 /**
@@ -45,6 +66,21 @@ export const MY_APPLICATIONS = gql`
         assignedNumber
         area
       }
+      selectedFee { id name amount }
+      leaseDetails {
+        id
+        tenantType
+        tenantBusinessName { uid name }
+        intendedUse
+        leaseStart
+        leaseEnd
+        monthlyRent
+        securityDeposit
+        escalationPercent
+        billingFrequency
+        status
+      }
+      completedPurchase { id assignedNumber name purchasedAt purchasedAmount }
       workflowDefinition {
         id
         name
@@ -63,8 +99,8 @@ const DRAFT_FIELDS = responseGqlFields(`
 `);
 
 /**
- * Saves an application as a draft, with the unit and fee: the unit is linked
- * and reserved or booked, but the work on it starts only when it is submitted.
+ * Saves an application draft. Lease details hold the unit for a limited time;
+ * purchase booking or reservation begins when the draft is submitted.
  */
 export const CREATE_APPLICATION_DRAFT = gql`
   mutation createApplicationDraft(
@@ -72,12 +108,14 @@ export const CREATE_APPLICATION_DRAFT = gql`
     $description: String
     $unitUid: String
     $feeUid: String
+    $leaseDetails: LeaseApplicationDtoInput
   ) {
     createApplicationDraft(
       workflowDefinitionUid: $workflowDefinitionUid
       description: $description
       unitUid: $unitUid
       feeUid: $feeUid
+      leaseDetails: $leaseDetails
     ) {
       ${DRAFT_FIELDS}
     }
@@ -90,12 +128,14 @@ export const UPDATE_APPLICATION_DRAFT = gql`
     $description: String
     $unitUid: String
     $feeUid: String
+    $leaseDetails: LeaseApplicationDtoInput
   ) {
     updateApplicationDraft(
       applicationUid: $applicationUid
       description: $description
       unitUid: $unitUid
       feeUid: $feeUid
+      leaseDetails: $leaseDetails
     ) {
       ${DRAFT_FIELDS}
     }

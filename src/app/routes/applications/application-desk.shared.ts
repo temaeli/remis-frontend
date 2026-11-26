@@ -11,6 +11,20 @@ export interface DeskApplication {
     appliedAt?: string;
     workflowDefinition?: { id: string; name?: string; applicationType?: string };
     linkedUnits?: DeskUnit[];
+    selectedFee?: { id: string; name?: string; amount?: number } | null;
+    leaseDetails?: {
+      tenantType?: string;
+      tenantBusinessName?: { uid?: string; name?: string } | null;
+      intendedUse?: string;
+      leaseStart?: string;
+      leaseEnd?: string;
+      monthlyRent?: number;
+      securityDeposit?: number;
+      escalationPercent?: number;
+      billingFrequency?: string;
+      status?: string;
+    } | null;
+    completedPurchase?: { id: string; assignedNumber?: string; name?: string; purchasedAt?: string; purchasedAmount?: number } | null;
   };
   applicantName?: string;
   /** Null once the application has finished its route. */
@@ -128,6 +142,20 @@ const DESK_FIELDS = `
     description
     appliedAt
     workflowDefinition { id name applicationType }
+    selectedFee { id name amount }
+    leaseDetails {
+      tenantType
+      tenantBusinessName { uid name }
+      intendedUse
+      leaseStart
+      leaseEnd
+      monthlyRent
+      securityDeposit
+      escalationPercent
+      billingFrequency
+      status
+    }
+    completedPurchase { id assignedNumber name purchasedAt purchasedAmount }
     linkedUnits {
       id
       name

@@ -269,6 +269,59 @@ import {
                       }
                     </div>
                   </div>
+                  @if (d.application.selectedFee) {
+                    <div class="px-6 py-4 border-b border-gray-200">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Selected Purchase Fee</div>
+                      <div class="text-sm text-gray-900 font-medium">
+                        {{ d.application.selectedFee.name || '—' }}{{ d.application.selectedFee.amount != null ? ' · TZS ' + (d.application.selectedFee.amount | number: '1.2-2') : '' }}
+                      </div>
+                    </div>
+                  }
+                  @if (d.application.leaseDetails; as lease) {
+                    <div class="px-6 py-4 border-b border-gray-200">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Tenant</div>
+                      <div class="text-sm text-gray-900 font-medium">
+                        {{ lease.tenantType === 'ORGANIZATION' ? lease.tenantBusinessName?.name : d.applicantName }}
+                      </div>
+                    </div>
+                    <div class="px-6 py-4 border-b border-gray-200">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Lease Term</div>
+                      <div class="text-sm text-gray-900 font-medium">{{ lease.leaseStart || '—' }} to {{ lease.leaseEnd || '—' }}</div>
+                    </div>
+                    <div class="px-6 py-4 border-b border-gray-200">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Monthly Rent / Deposit</div>
+                      <div class="text-sm text-gray-900 font-medium">
+                        TZS {{ lease.monthlyRent | number: '1.2-2' }} / TZS {{ lease.securityDeposit | number: '1.2-2' }}
+                      </div>
+                    </div>
+                    <div class="px-6 py-4 border-b border-gray-200">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Billing Frequency</div>
+                      <div class="text-sm text-gray-900 font-medium">{{ label(lease.billingFrequency) || '—' }}</div>
+                    </div>
+                    <div class="px-6 py-4 border-b border-gray-200">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Annual Rent Escalation</div>
+                      <div class="text-sm text-gray-900 font-medium">
+                        {{ lease.escalationPercent != null ? (lease.escalationPercent | number: '1.0-4') + '%' : '—' }}
+                      </div>
+                    </div>
+                    <div class="px-6 py-4 border-b border-gray-200">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Lease Status</div>
+                      <div class="text-sm text-gray-900 font-medium">{{ label(lease.status) || '—' }}</div>
+                    </div>
+                    <div class="px-6 py-4 border-b border-gray-200 md:col-span-2">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Intended Use</div>
+                      <div class="text-sm text-gray-900">{{ lease.intendedUse || '—' }}</div>
+                    </div>
+                  }
+                  @if (d.application.completedPurchase; as purchase) {
+                    <div class="px-6 py-4 border-b border-gray-200 md:col-span-2">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Purchase Register</div>
+                      <div class="text-sm text-gray-900 font-medium">
+                        {{ purchase.assignedNumber || purchase.name || '—' }} · {{ purchase.purchasedAmount | number: '1.2-2' }}
+                        {{ purchase.purchasedAt ? '· ' + (purchase.purchasedAt | date: 'medium') : '' }}
+                      </div>
+                    </div>
+                  }
                   <div class="px-6 py-4 border-b border-gray-200">
                     <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Applied On</div>
                     <div class="text-sm text-gray-900 font-medium">{{ (d.application.appliedAt | date: 'medium') || '—' }}</div>

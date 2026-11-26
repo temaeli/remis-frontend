@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { MatTabsModule } from '@angular/material/tabs';
 import { PageHeaderComponent } from '@shared/components/page-header/page-header.component';
 import { BaseComponent } from '@shared/components/base-componet/base-component';
@@ -20,11 +20,12 @@ import {
   OPEN_APPLICATION_UNITS,
   SUBMIT_APPLICATION_DRAFT,
   UPDATE_APPLICATION_DRAFT,
-  money,
+  money as formatMoney,
   statusClass,
 } from './portal-application.shared';
 import { PortalApplicationBills } from './portal-application-bills';
 import { PortalApplicationHistory } from './portal-application-history';
+import { MY_BUSINESS_NAMES } from '../profile/profile.graphql';
 
 /**
  * One of the external user's applications, on its own page. Tabs: the
@@ -43,7 +44,7 @@ import { PortalApplicationHistory } from './portal-application-history';
  */
 @Component({
   selector: 'app-portal-application',
-  imports: [PageHeaderComponent, MatTabsModule, DatePipe, PortalApplicationBills, PortalApplicationHistory],
+  imports: [PageHeaderComponent, MatTabsModule, DatePipe, DecimalPipe, PortalApplicationBills, PortalApplicationHistory],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="size-full flex-1 flex flex-col gap-3 overflow-y-auto pb-4">
@@ -104,6 +105,60 @@ import { PortalApplicationHistory } from './portal-application-history';
                       </div>
                     </div>
                   }
+                  @if (app.selectedFee) {
+                    <div class="px-6 py-4 border-b border-gray-200">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Selected Purchase Fee</div>
+                      <div class="text-sm text-gray-900 font-medium">
+                        {{ app.selectedFee.name || '—' }}{{ app.selectedFee.amount != null ? ' · TZS ' + money(app.selectedFee.amount) : '' }}
+                      </div>
+                    </div>
+                  }
+                  @if (app.leaseDetails; as lease) {
+                    <div class="px-6 py-4 border-b border-gray-200">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Tenant</div>
+                      <div class="text-sm text-gray-900 font-medium">
+                        {{ lease.tenantType === 'ORGANIZATION' ? lease.tenantBusinessName?.name : 'Individual applicant' }}
+                      </div>
+                    </div>
+                    <div class="px-6 py-4 border-b border-gray-200">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Lease Term</div>
+                      <div class="text-sm text-gray-900 font-medium">{{ lease.leaseStart || '—' }} to {{ lease.leaseEnd || '—' }}</div>
+                    </div>
+                    <div class="px-6 py-4 border-b border-gray-200">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Monthly Rent</div>
+                      <div class="text-sm text-gray-900 font-medium">{{ lease.monthlyRent != null ? 'TZS ' + money(lease.monthlyRent) : '—' }}</div>
+                    </div>
+                    <div class="px-6 py-4 border-b border-gray-200">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Security Deposit</div>
+                      <div class="text-sm text-gray-900 font-medium">{{ lease.securityDeposit != null ? 'TZS ' + money(lease.securityDeposit) : '—' }}</div>
+                    </div>
+                    <div class="px-6 py-4 border-b border-gray-200">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Annual Rent Escalation</div>
+                      <div class="text-sm text-gray-900 font-medium">
+                        {{ lease.escalationPercent != null ? (lease.escalationPercent | number: '1.0-4') + '%' : '—' }}
+                      </div>
+                    </div>
+                    <div class="px-6 py-4 border-b border-gray-200">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Billing Frequency</div>
+                      <div class="text-sm text-gray-900 font-medium">{{ label(lease.billingFrequency) || '—' }}</div>
+                    </div>
+                    <div class="px-6 py-4 border-b border-gray-200">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Lease Status</div>
+                      <div class="text-sm text-gray-900 font-medium">{{ label(lease.status) || '—' }}</div>
+                    </div>
+                    <div class="px-6 py-4 border-b border-gray-200 md:col-span-2">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Intended Use</div>
+                      <div class="text-sm text-gray-900">{{ lease.intendedUse || '—' }}</div>
+                    </div>
+                  }
+                  @if (app.completedPurchase; as purchase) {
+                    <div class="px-6 py-4 border-b border-gray-200 md:col-span-2">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Purchase Recorded</div>
+                      <div class="text-sm text-gray-900 font-medium">
+                        {{ purchase.assignedNumber || purchase.name || '—' }} · TZS {{ money(purchase.purchasedAmount || 0) }}
+                      </div>
+                    </div>
+                  }
                   <div class="px-6 py-4 border-b border-gray-200">
                     <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">
                       {{ app.draft ? 'Saved On' : 'Applied On' }}
@@ -147,6 +202,11 @@ import { PortalApplicationHistory } from './portal-application-history';
 })
 export class PortalApplication extends BaseComponent implements OnInit {
   override subtitle = 'Application details, bills and payments';
+
+  /** Formats currency values shown in the application detail template. */
+  money(amount: number): string {
+    return formatMoney(amount);
+  }
 
   readonly application = signal<Application | null>(null);
   readonly loading = signal(true);
@@ -248,14 +308,16 @@ export class PortalApplication extends BaseComponent implements OnInit {
     await this.load();
   }
 
-  /** Changes the description, and for a service about a unit, the unit and its fee. */
+  /** Changes draft details; lease unit is fixed while its booking holds the unit. */
   private edit(): void {
     const app = this.application();
     if (!app) return;
     const needsUnit = !!app.workflowDefinition?.needsUnit;
+    const isLease = app.workflowDefinition?.applicationType === 'LEASE';
+    const booksUnit = !!app.workflowDefinition?.booksUnit;
     const unitUid$ = new BehaviorSubject<string | null>(app.linkedUnits?.[0]?.id ?? null);
     const fields: FieldConfig[] = [
-      ...(needsUnit
+      ...(!isLease && needsUnit
         ? ([
             {
               key: 'unitUid',
@@ -267,19 +329,18 @@ export class PortalApplication extends BaseComponent implements OnInit {
                 fetchParameter: { query: OPEN_APPLICATION_UNITS },
                 mapFunction: (unit: { id: string; name: string; assignedNumber?: string }) => ({
                   ...unit,
-                  label: unit.assignedNumber ? `${unit.name} (${unit.assignedNumber})` : unit.name,
+                  label: unit.assignedNumber ? unit.name + ' (' + unit.assignedNumber + ')' : unit.name,
                   value: unit.id,
                 }),
               },
               validations: [VALIDATOR_REQUIRED],
               onChange: (value: unknown, form?: FormGroup) => {
-                // A fee chosen for another unit is not this unit's.
                 form?.get('feeUid')?.setValue(null);
                 unitUid$.next(value ? String(value) : null);
               },
               class: 'col-span-full',
             },
-            {
+            ...(booksUnit ? [{
               key: 'feeUid',
               label: 'Fee',
               hint: 'The fees set on the unit you chose',
@@ -289,15 +350,61 @@ export class PortalApplication extends BaseComponent implements OnInit {
                 fetchParameter: { query: APPLICATION_UNIT_FEES, variables: { unitUid: unitUid$ } },
                 mapFunction: (fee: ApplicationFee) => ({
                   ...fee,
-                  label: fee.amount != null ? `${fee.name} — TZS ${money(fee.amount)}` : fee.name,
+                  label: fee.amount != null ? fee.name + ' — TZS ' + formatMoney(fee.amount) : fee.name,
                   value: fee.id,
                 }),
               },
               validations: [VALIDATOR_REQUIRED],
               class: 'col-span-full',
-            },
+            }] as FieldConfig[] : []),
           ] as FieldConfig[])
         : []),
+      ...(isLease ? ([
+        {
+          key: 'tenantType',
+          label: 'Tenant Type',
+          type: FieldType.select,
+          options: [
+            { label: 'Individual', value: 'INDIVIDUAL' },
+            { label: 'Organization', value: 'ORGANIZATION' },
+          ],
+          validations: [VALIDATOR_REQUIRED],
+          class: 'col-span-full',
+        },
+        {
+          key: 'tenantBusinessNameUid',
+          label: 'Organization',
+          type: FieldType.select,
+          optionsVariables: {
+            valueKey: 'uid',
+            fetchParameter: { query: MY_BUSINESS_NAMES },
+            mapFunction: (business: { uid: string; name: string }) => ({
+              ...business, label: business.name, value: business.uid,
+            }),
+          },
+          showWhen: [{ key: 'tenantType', value: 'ORGANIZATION' }],
+          validations: [VALIDATOR_REQUIRED],
+          class: 'col-span-full',
+        },
+        { key: 'intendedUse', label: 'Intended Use', type: FieldType.textarea, rows: 3, validations: [VALIDATOR_REQUIRED], class: 'col-span-full' },
+        { key: 'leaseStart', label: 'Lease Start', type: FieldType.date, validations: [VALIDATOR_REQUIRED] },
+        { key: 'leaseEnd', label: 'Lease End', type: FieldType.date, validations: [VALIDATOR_REQUIRED] },
+        { key: 'monthlyRent', label: 'Monthly Rent (TZS)', type: FieldType.decimal, min: 0.01, validations: [VALIDATOR_REQUIRED] },
+        { key: 'securityDeposit', label: 'Security Deposit (TZS)', type: FieldType.decimal, min: 0, validations: [VALIDATOR_REQUIRED] },
+        { key: 'escalationPercent', label: 'Annual Rent Escalation (%)', type: FieldType.decimal, min: 0 },
+        {
+          key: 'billingFrequency',
+          label: 'Rent Billing Frequency',
+          type: FieldType.select,
+          options: [
+            { label: 'Monthly', value: 'MONTHLY' },
+            { label: 'Quarterly', value: 'QUARTERLY' },
+            { label: 'Semi-annual', value: 'SEMI_ANNUAL' },
+            { label: 'Annual', value: 'ANNUAL' },
+          ],
+          validations: [VALIDATOR_REQUIRED],
+        },
+      ] as FieldConfig[]) : []),
       {
         key: 'description',
         label: 'Description',
@@ -309,19 +416,56 @@ export class PortalApplication extends BaseComponent implements OnInit {
       },
     ];
     const formParameter: FormParameters = {
-      title: `Edit Application ${app.assignedNumber}`,
-      model: { description: app.description, unitUid: app.linkedUnits?.[0]?.id },
+      title: 'Edit Application ' + app.assignedNumber,
+      model: {
+        description: app.description,
+        unitUid: app.linkedUnits?.[0]?.id,
+        feeUid: app.selectedFee?.id,
+        tenantType: app.leaseDetails?.tenantType || 'INDIVIDUAL',
+        tenantBusinessNameUid: app.leaseDetails?.tenantBusinessName?.uid,
+        intendedUse: app.leaseDetails?.intendedUse,
+        leaseStart: app.leaseDetails?.leaseStart,
+        leaseEnd: app.leaseDetails?.leaseEnd,
+        monthlyRent: app.leaseDetails?.monthlyRent,
+        securityDeposit: app.leaseDetails?.securityDeposit,
+        escalationPercent: app.leaseDetails?.escalationPercent,
+        billingFrequency: app.leaseDetails?.billingFrequency,
+      },
       closeAction$: this.saved$,
       fields,
-      onSubmit: async (value: { description?: string; unitUid?: string; feeUid?: string }) => {
+      onSubmit: async (value: {
+        description?: string;
+        unitUid?: string;
+        feeUid?: string;
+        tenantType?: string;
+        tenantBusinessNameUid?: string;
+        intendedUse?: string;
+        leaseStart?: string;
+        leaseEnd?: string;
+        monthlyRent?: number;
+        securityDeposit?: number;
+        escalationPercent?: number;
+        billingFrequency?: string;
+      }) => {
         await this.fs.fetch({
           notify: true,
           mutation: UPDATE_APPLICATION_DRAFT,
           variables: {
             applicationUid: app.id,
             description: value?.description,
-            unitUid: needsUnit ? value?.unitUid : null,
-            feeUid: needsUnit ? value?.feeUid : null,
+            unitUid: needsUnit ? (isLease ? app.linkedUnits?.[0]?.id : value?.unitUid) : null,
+            feeUid: booksUnit ? value?.feeUid : null,
+            leaseDetails: isLease ? {
+              unitUid: app.linkedUnits?.[0]?.id,
+              tenantBusinessNameUid: value?.tenantType === 'ORGANIZATION' ? value?.tenantBusinessNameUid : null,
+              intendedUse: value?.intendedUse,
+              leaseStart: value?.leaseStart,
+              leaseEnd: value?.leaseEnd,
+              monthlyRent: value?.monthlyRent,
+              securityDeposit: value?.securityDeposit,
+              escalationPercent: value?.escalationPercent,
+              billingFrequency: value?.billingFrequency,
+            } : null,
           },
           successFn: () => this.saved$.next(true),
         });
@@ -330,7 +474,6 @@ export class PortalApplication extends BaseComponent implements OnInit {
     };
     this.vs?.openModal(FormComponent, formParameter, '40%');
   }
-
   private async remove(): Promise<void> {
     const app = this.application();
     if (!app) return;
