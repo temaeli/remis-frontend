@@ -131,6 +131,8 @@ export interface DeskHistoryEntry {
   actionType?: string;
   status?: string;
   actedAt?: string;
+  /** The minutes the staff member wrote with the action. */
+  description?: string;
   workflowStep?: { name?: string; sequence?: number };
   actor?: { name?: string };
 }
@@ -283,6 +285,7 @@ export const DESK_APPLICATION_HISTORY = gql`
       actionType
       status
       actedAt
+      description
       workflowStep { name sequence }
       actor { name }
     }
@@ -298,8 +301,8 @@ export const DESK_APPLICATION_BILLS = gql`
 `;
 
 export const ACT_ON_APPLICATION = gql`
-  mutation actOnApplication($processUid: String, $actionType: ActionType) {
-    actOnApplication(processUid: $processUid, actionType: $actionType) {
+  mutation actOnApplication($processUid: String, $actionType: ActionType, $minutes: String) {
+    actOnApplication(processUid: $processUid, actionType: $actionType, minutes: $minutes) {
       ${responseGqlFields('id')}
     }
   }

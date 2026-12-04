@@ -1599,7 +1599,9 @@ button:focus-visible {
   font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
   color: var(--ink-soft);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.02em;
+  // A code such as UNTX-G960X-00SD-0OGJ stays on one line instead of breaking at a dash.
+  white-space: nowrap;
 }
 
 .uc-pill {

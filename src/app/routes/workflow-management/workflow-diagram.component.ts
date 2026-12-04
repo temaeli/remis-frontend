@@ -146,8 +146,8 @@ export class WorkflowDiagramComponent {
         this.fs.fetch({ query: CONNECTIONS, variables }),
       ]);
 
-      const stepList: DiagramStep[] = steps ?? [];
       const edgeList: DiagramEdge[] = connections ?? [];
+      const stepList: DiagramStep[] = await this.withHolders(steps ?? []);
 
       this.stepCount.set(stepList.length);
       this.edgeCount.set(edgeList.length);
@@ -160,6 +160,31 @@ export class WorkflowDiagramComponent {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  /**
+   * Each step with the names of the roles holding it, read one step at a time
+   * (all at once). A viewer who may not read step holders still gets the
+   * diagram, without the holder line.
+   */
+  private async withHolders(steps: DiagramStep[]): Promise<DiagramStep[]> {
+    return Promise.all(
+      steps.map(async (step) => {
+        try {
+          const rows: { role?: { name?: string } }[] =
+            (await this.fs.fetch({
+              query: STEP_ROLES,
+              variables: { stepUid: step.id },
+              notifyError: false,
+              showLoading: false,
+            })) ?? [];
+          const holders = rows.map((row) => row?.role?.name).filter((name): name is string => !!name);
+          return { ...step, holders };
+        } catch {
+          return step;
+        }
+      }),
+    );
   }
 
   /**
@@ -194,7 +219,8 @@ interface DiagramStep {
   newStatus?: string;
   isInitial?: boolean;
   isFinal?: boolean;
-  role?: { name?: string };
+  /** The roles holding the step, from workflow_steps_roles. */
+  holders?: string[];
 }
 
 interface DiagramEdge {
@@ -211,6 +237,19 @@ const STEPS = gql`
       newStatus
       isInitial
       isFinal
+    }
+  }
+`;
+
+/**
+ * Who holds one step. A step has no `role` of its own any more: the DBA removed
+ * workflow_steps.roles_id, and the holders are rows of workflow_steps_roles, of
+ * which a step may have several.
+ */
+const STEP_ROLES = gql`
+  query workflowStepRolesByStep($stepUid: String) {
+    workflowStepRolesByStep(stepUid: $stepUid) {
+      id
       role {
         name
       }
@@ -347,8 +386,8 @@ function labelFor(step: DiagramStep): string {
   const heading = [step.sequence, step.name].filter((part) => part !== null && part !== undefined);
   const parts = [heading.join('. ')];
 
-  if (step.role?.name) {
-    parts.push(step.role.name);
+  if (step.holders?.length) {
+    parts.push(step.holders.join(', '));
   }
   if (step.newStatus) {
     parts.push(`→ ${step.newStatus}`);

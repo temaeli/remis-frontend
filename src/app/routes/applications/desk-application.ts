@@ -1,7 +1,12 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { MatTabsModule } from '@angular/material/tabs';
-import { firstValueFrom } from 'rxjs';
+import { Validators } from '@angular/forms';
+import { Subject } from 'rxjs';
+import { FormComponent } from '@shared/components/generic-form/form.component';
+import { FormParameters } from '@shared/components/generic-form/form.interface';
+import { FieldType } from '@shared/components/generic-form/field.interface';
+import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
 import { PageHeaderComponent } from '@shared/components/page-header/page-header.component';
 import { BaseComponent } from '@shared/components/base-componet/base-component';
 import { ActionButton } from '@shared/components/action-buttons/action-buttons.inteface';
@@ -347,6 +352,7 @@ import {
                           <th scope="col" class="py-2 pr-3">Action</th>
                           <th scope="col" class="py-2 pr-3">Status</th>
                           <th scope="col" class="py-2 pr-3">By</th>
+                          <th scope="col" class="py-2 pr-3">Minutes</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -359,6 +365,7 @@ import {
                             <td class="py-2 pr-3 text-gray-900">{{ actionDone(entry.actionType, entry.workflowStep?.sequence) }}</td>
                             <td class="py-2 pr-3 font-medium" [class]="statusClass(entry.status)">{{ label(entry.status) }}</td>
                             <td class="py-2 pr-3 text-gray-900">{{ entry.actor?.name || '—' }}</td>
+                            <td class="py-2 pr-3 text-gray-700 whitespace-pre-line">{{ entry.description || '—' }}</td>
                           </tr>
                         }
                       </tbody>
@@ -482,32 +489,53 @@ export class DeskApplicationPage extends BaseComponent implements OnInit {
           'It is sent for a GePG control number.'
         : `${label} application ${d.application.assignedNumber} at step ${d.currentStep?.name}?` +
           (raisesBill ? ' This raises its bill, and the next step waits until it is paid.' : '');
-    const confirmed = await firstValueFrom(
-      this.notify
-        .confirm({
-          title: label,
-          message,
-          confirmText: label.toUpperCase(),
-          // Both always set: with no icon the dialog falls back to an image that
-          // does not exist, and with no colour its confirm button has no background.
-          icon: this.confirmIcon(action, label),
-          confirmButtonColor: isNegativeAction(action) ? 'red' : 'primary',
-        })
-        .afterClosed(),
-    );
-    if (!confirmed) return;
-
-    this.acting.set(true);
-    try {
-      await this.fs.fetch({
-        notify: true,
-        mutation: ACT_ON_APPLICATION,
-        variables: { processUid: d.application.id, actionType: action },
-      });
-    } finally {
-      await this.load();
-      this.acting.set(false);
-    }
+    // The minutes are what the action records as its description: the staff
+    // member's own words, required, as the backend checks too.
+    const close$ = new Subject<void>();
+    const formParameter: FormParameters = {
+      title: label,
+      icon: this.confirmIcon(action, label),
+      model: {},
+      closeAction$: close$,
+      fields: [
+        {
+          key: 'minutes',
+          label: 'Minutes',
+          hint: message,
+          placeholder: 'What you found, decided or agreed at this step',
+          type: FieldType.textarea,
+          rows: 5,
+          validations: [
+            VALIDATOR_REQUIRED,
+            {
+              name: 'pattern',
+              validator: Validators.pattern(/^[^'"&<>]*$/),
+              message: 'The minutes cannot contain \' " & < or > — write "and" for &',
+            },
+          ],
+          class: 'col-span-full',
+        },
+      ],
+      onSubmit: async (value: { minutes?: string }) => {
+        this.acting.set(true);
+        try {
+          await this.fs.fetch({
+            notify: true,
+            mutation: ACT_ON_APPLICATION,
+            variables: {
+              processUid: d.application.id,
+              actionType: action,
+              minutes: value?.minutes?.trim(),
+            },
+            successFn: () => close$.next(),
+          });
+        } finally {
+          await this.load();
+          this.acting.set(false);
+        }
+      },
+    };
+    this.vs.openModal(FormComponent, formParameter, '40%');
   }
 
   async load(): Promise<void> {

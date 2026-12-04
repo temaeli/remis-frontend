@@ -151,6 +151,7 @@ const publishButton = (comp: BaseComponent, unit: LookupModule): ActionButton =>
   hideFunction: (u?: Lookup) => !u,
   confirmDataMapper: (u?: Lookup) => ({
     title: 'Publish Unit',
+    icon: 'publish',
     confirmText: 'PUBLISH',
     message: `Put unit <b>${u?.['name'] ?? ''}</b> on the market? It will be listed on the public home page, where anyone can apply for it.`,
   }),

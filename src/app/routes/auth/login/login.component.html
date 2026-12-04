@@ -1,60 +1,88 @@
-<div class="login-page">
-  <div class="grid-bg" aria-hidden="true"></div>
+<!--
+  Signing in: the same frosted card as registering, narrower, with one group of
+  fields. Styles come from register.component.scss; login.component.scss only
+  narrows the card and styles the error and the password link.
+-->
+<main class="register-page">
+  <section class="register-card login-card {{ animation }} --order-1" aria-labelledby="login-title">
+    <!-- Growth rings from the corner. Decoration only. -->
+    <svg class="card-rings" viewBox="0 0 220 220" aria-hidden="true" focusable="false">
+      <circle cx="220" cy="220" r="40" />
+      <circle cx="220" cy="220" r="78" />
+      <circle cx="220" cy="220" r="116" />
+      <circle cx="220" cy="220" r="154" />
+      <circle cx="220" cy="220" r="192" />
+    </svg>
 
-  <div class="login-wrap">
-    <div class="login-brand {{ animation }} --order-1">
-      <img class="brand-logo" src="{{ 'logo' | appVariables }}" alt="WHI logo" />
-      <div class="brand-text">
-        <span class="brand-name">{{ 'fullName' | appVariables }}</span>
-        <span class="brand-tag">Watumishi Housing Investments</span>
-      </div>
-    </div>
+    <header class="sheet-head">
+      <p class="sheet-kicker">REMIS &middot; Watumishi Housing Investments</p>
+      <h1 id="login-title">Sign in to your account</h1>
+      <p class="sheet-lead">Use the email and password you registered with.</p>
+    </header>
 
-    <div class="login-head {{ animation }} --order-2">
-      <span class="kicker">Secure Access</span>
-      <h1>Welcome back.</h1>
-      <p>Sign in to manage land, projects, sales, leasing and billing in one record.</p>
-    </div>
+    <form class="sheet-body" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <fieldset class="group">
+        <legend class="group-title">
+          <mat-icon aria-hidden="true">lock_outline</mat-icon>
+          Your account
+        </legend>
 
-    <div class="login-card {{ animation }} --order-3">
-      <span class="corner c1" aria-hidden="true"></span>
-      <span class="corner c2" aria-hidden="true"></span>
+        <div class="grid login-fields">
+          <mat-form-field appearance="outline">
+            <mat-label>Email address</mat-label>
+            <mat-icon matPrefix aria-hidden="true">mail_outline</mat-icon>
+            <input matInput type="email" formControlName="username" autocomplete="username" />
+            <mat-error>Email is required</mat-error>
+          </mat-form-field>
 
-      <div class="card-head">
-        <div>
-          <h2>Account Sign In</h2>
-          <span class="sheet">REMIS &middot; Staff &amp; Partner Access</span>
+          <mat-form-field appearance="outline">
+            <mat-label>Password</mat-label>
+            <mat-icon matPrefix aria-hidden="true">key</mat-icon>
+            <input
+              matInput
+              [type]="showPassword() ? 'text' : 'password'"
+              formControlName="password"
+              autocomplete="current-password"
+            />
+            <button
+              mat-icon-button
+              matSuffix
+              type="button"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+              [attr.aria-pressed]="showPassword()"
+              (click)="showPassword.set(!showPassword())"
+            >
+              <mat-icon>{{ showPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
+            <mat-error>Password is required</mat-error>
+          </mat-form-field>
         </div>
-        <div class="seal" aria-hidden="true">
-          <svg viewBox="0 0 40 40" fill="none">
-            <circle cx="20" cy="20" r="17" stroke="var(--color-primary)" stroke-width="1.4" />
-            <path d="M12 24V15l8-5 8 5v9" stroke="var(--color-accent-green)" stroke-width="1.6" />
-            <circle cx="20" cy="20" r="2.2" fill="var(--color-secondary)" />
-          </svg>
+
+        <div class="forgot">
+          <a [routerLink]="['/auth', 'reset']">Forgot password?</a>
         </div>
-      </div>
+      </fieldset>
 
-      <div class="card-body">
-        <app-form [fp]="formConfig" />
+      @if (errorMessage(); as message) {
+        <p class="login-error" role="alert">
+          <mat-icon aria-hidden="true">error_outline</mat-icon>
+          {{ message }}
+        </p>
+      }
 
-        @if (errorMessage) {
-          <div class="login-error" role="alert" aria-live="polite">
-            <mat-icon aria-hidden="true">error_outline</mat-icon>
-            <span>{{ errorMessage }}</span>
-          </div>
+      <button type="submit" class="submit-button" [disabled]="signingIn()">
+        @if (signingIn()) {
+          Signing in…
+        } @else {
+          <mat-icon aria-hidden="true">login</mat-icon>
+          Sign in
         }
-      </div>
+      </button>
+    </form>
 
-      <mat-divider class="card-divider" />
-
-      <div class="card-links">
-        <a [routerLink]="['/auth', 'register']">Create an account</a>
-        <a [routerLink]="['/auth', 'reset']">Forgot password?</a>
-      </div>
-    </div>
-
-    <p class="login-foot {{ animation }} --order-5">
-      &copy; {{ currentYear }} Watumishi Housing Investments &middot; REMIS
-    </p>
-  </div>
-</div>
+    <nav class="sheet-links" aria-label="Account links">
+      <span>New to REMIS?</span>
+      <a [routerLink]="['/auth', 'register']">Create an account</a>
+    </nav>
+  </section>
+</main>

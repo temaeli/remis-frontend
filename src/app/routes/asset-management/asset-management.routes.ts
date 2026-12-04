@@ -49,12 +49,13 @@ export const ASSET_MANAGEMENT_ROUTES: TypedRoutes = [
   ...recordDetailRoutes(),
 
   // Every registered parcel on one map, drawn from the boundaries the database
-  // builds out of each registration's corners. Off the menu: each asset's Land
-  // tab has its own map. Still reachable at /plots-map.
+  // builds out of each registration's corners. In the menu: one map of every
+  // parcel is the view managers use most, and each asset's Land tab only shows
+  // its own (SRS gap review 1).
   {
     path: 'plots-map',
     data: {
-      isMenu: false,
+      isMenu: true,
       name: 'Plots Map',
       icon: 'map',
       permissions: ['ROLE_VIEW_ALL_LAND_REGISTRATION', 'ROLE_VIEW_LAND_REGISTRATION'],

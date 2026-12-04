@@ -116,7 +116,10 @@ export const UNIT_MANAGEMENT_ROUTES: TypedRoutes = [
     data: { isMenu: true, name: 'Configurations', icon: 'settings' },
     children: [
       { path: '', redirectTo: 'charges', pathMatch: 'full' },
-      group('charges', 'Charges', 'money', UNIT_CHARGE_LOOKUPS),
+      // Named "Rates & Terms" (rent, commission, penalty, deposit, notice days) so
+      // it is not taken for Billing → Charges, a different record (SRS gap
+      // review 16.6). The path stays 'charges', so links keep working.
+      group('charges', 'Rates & Terms', 'money', UNIT_CHARGE_LOOKUPS),
       group('assessment', 'Assessment', 'assignment', UNIT_ASSESSMENT_LOOKUPS),
       group('other', 'Other', 'settings', UNIT_OTHER_LOOKUPS),
     ],

@@ -4,6 +4,7 @@ import { GridKeyColumn } from '@shared/components/data-grid/data-grid.interfaces
 
 import { CORE_STATUS_OPTIONS } from '../../settings/settings-lookups';
 import { BILL_OPTION_QUERIES } from '../bill-options.graphql';
+import { billStatusLabel } from '../bill-status';
 
 /**
  * Search the billing tables one column at a time.
@@ -564,7 +565,7 @@ const BILL_HEADER_STATUSES: SearchTable = {
     'index',
     'billHeader.assignedNumber as Header Number',
     'billHeader.name as Bill Header',
-    { field: 'status', header: 'Status', valueFn: (r) => statusLabel(r?.status) },
+    { field: 'status', header: 'Status', valueFn: (r) => billStatusLabel(r?.status) },
     'assignedNumber as Number',
     'name',
     { field: 'createdAt', header: 'Created', type: 'dateTime' },

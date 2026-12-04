@@ -13,13 +13,16 @@ import { LoadingDirective } from '@core/loading/loader.directive';
 import { NotificationService } from '@shared/services/notification.service';
 import { settings$ } from '@core/settings/settings.store';
 import { RegistrationService } from '../registration.service';
+import { AuthService } from '../../auth.service';
+import { peekUnitToApplyFor } from '@routes/home/published-units';
+import { firstValueFrom } from 'rxjs';
 
 const CODE_LENGTH = 6;
 
 /**
  * Step two of registering yourself: the code that was sent to the email and the
  * mobile number given on the form. A correct code creates the account and
- * leads to the sign-in screen.
+ * signs the person straight in.
  *
  * Opened with nothing waiting on a code -- by a reload, or straight from a link
  * -- it says so and points back to the form, since what was typed there is
@@ -35,6 +38,7 @@ export class OtpComponent {
   private readonly registration = inject(RegistrationService);
   private readonly notify = inject(NotificationService);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
 
   private readonly boxes = viewChildren<ElementRef<HTMLInputElement>>('otpInput');
 
@@ -91,7 +95,35 @@ export class OtpComponent {
       return;
     }
     this.notify.success(answer.message);
-    this.router.navigate(['auth', 'login']);
+    await this.signIn(answer.credentials);
+  }
+
+  /**
+   * Signs the new account straight in with what was just registered, instead
+   * of asking for the same email and password again (SRS gap review 16.7). It
+   * then goes where a sign-in would: the unit's application when the person
+   * came from Apply on the home page, otherwise the portal, whose guard asks
+   * for the profile first. If signing in fails, the sign-in screen as before.
+   */
+  private async signIn(credentials?: { username: string; password: string }): Promise<void> {
+    if (!credentials) {
+      void this.router.navigate(['auth', 'login']);
+      return;
+    }
+    this.verifying.set(true);
+    try {
+      await firstValueFrom(this.auth.login(credentials));
+      const unitUid = peekUnitToApplyFor();
+      if (unitUid) {
+        void this.router.navigate(['/portal/applications'], { queryParams: { unit: unitUid } });
+      } else {
+        void this.router.navigateByUrl('/portal');
+      }
+    } catch {
+      void this.router.navigate(['auth', 'login']);
+    } finally {
+      this.verifying.set(false);
+    }
   }
 
   async resend(): Promise<void> {

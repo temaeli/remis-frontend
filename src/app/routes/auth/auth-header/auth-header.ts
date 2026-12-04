@@ -12,6 +12,8 @@ import { settings$ } from '@core/settings/settings.store';
 
 const GHOST_BTN = 'border border-primary text-primary bg-transparent hover:bg-primary/10';
 const GOLD_BTN = 'bg-secondary !border-secondary text-primary hover:opacity-90';
+/** Solid REMIS blue, like the Sign in and Send code buttons on the cards below. */
+const BLUE_BTN = 'bg-primary !border-primary text-white hover:opacity-90';
 
 @Component({
   selector: 'auth-header',
@@ -99,7 +101,7 @@ export class AuthHeader {
     },
     {
       label: 'Register',
-      class: GOLD_BTN,
+      class: BLUE_BTN,
       click: () => this.router.navigate(['/auth/register']),
       showFunction: () => !this.auth.check() && !this.router.url.includes('register'),
     },

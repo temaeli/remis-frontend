@@ -22,19 +22,27 @@ import {
   UPDATE_APPLICATION_DRAFT,
   money as formatMoney,
   statusClass,
+  unitSizeTag,
 } from './portal-application.shared';
+
+/** A unit open for applications, as the Edit form lists it. */
+interface OpenUnit {
+  id: string;
+  name: string;
+  assignedNumber?: string;
+  area?: number;
+}
 import { PortalApplicationBills } from './portal-application-bills';
 import { PortalApplicationHistory } from './portal-application-history';
 import { MY_BUSINESS_NAMES } from '../profile/profile.graphql';
 
 /**
  * One of the external user's applications, on its own page. Tabs: the
- * application's details, its history, its bills and its payments. More tabs
- * will follow as the external processes are built.
+ * application's details, its history, and its bills with their payments.
  *
  * History lists every step it has passed through ({@link PortalApplicationHistory}).
- * Billing lists the bills raised on the case ({@link PortalApplicationBills}).
- * Payment is still empty.
+ * Bills & Payments lists the bills raised on the case, with their control
+ * numbers, pay buttons and receipts ({@link PortalApplicationBills}).
  *
  * The application is picked out of myApplications, so a user can only open
  * their own.
@@ -184,15 +192,14 @@ import { MY_BUSINESS_NAMES } from '../profile/profile.graphql';
               </ng-template>
             </mat-tab>
 
-            <mat-tab label="Billing">
+            <!-- One tab for paying: the bills, their control numbers, the pay
+                 buttons and the receipts. The old separate Payment tab only ever
+                 said "No payments have been made" (SRS gap review 16.7). -->
+            <mat-tab label="Bills & Payments">
               <!-- Rendered only when opened, so the bills load then. -->
               <ng-template matTabContent>
                 <app-portal-application-bills [processUid]="application()!.id" />
               </ng-template>
-            </mat-tab>
-
-            <mat-tab label="Payment">
-              <p class="p-6 text-sm text-gray-600">No payments have been made for this application yet.</p>
             </mat-tab>
           </mat-tab-group>
         </div>
@@ -327,9 +334,11 @@ export class PortalApplication extends BaseComponent implements OnInit {
               optionsVariables: {
                 valueKey: 'id',
                 fetchParameter: { query: OPEN_APPLICATION_UNITS },
-                mapFunction: (unit: { id: string; name: string; assignedNumber?: string }) => ({
+                // The size stands out as a bold blue tag, as on the Apply form.
+                mapFunction: (unit: OpenUnit) => ({
                   ...unit,
                   label: unit.assignedNumber ? unit.name + ' (' + unit.assignedNumber + ')' : unit.name,
+                  tag: unitSizeTag(unit),
                   value: unit.id,
                 }),
               },
@@ -343,11 +352,18 @@ export class PortalApplication extends BaseComponent implements OnInit {
             ...(booksUnit ? [{
               key: 'feeUid',
               label: 'Fee',
-              hint: 'The fees set on the unit you chose',
+              hint: 'The fees set on the unit you chose, for this service',
               type: FieldType.select,
               optionsVariables: {
                 valueKey: 'id',
-                fetchParameter: { query: APPLICATION_UNIT_FEES, variables: { unitUid: unitUid$ } },
+                // Only the unit's fees for the draft's application type.
+                fetchParameter: {
+                  query: APPLICATION_UNIT_FEES,
+                  variables: {
+                    unitUid: unitUid$,
+                    applicationType: app.workflowDefinition?.applicationType ?? null,
+                  },
+                },
                 mapFunction: (fee: ApplicationFee) => ({
                   ...fee,
                   label: fee.amount != null ? fee.name + ' — TZS ' + formatMoney(fee.amount) : fee.name,

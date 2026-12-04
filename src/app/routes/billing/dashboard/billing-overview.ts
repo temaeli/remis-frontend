@@ -4,7 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
 
-import { getDisplayName } from '@core/helpers/view.helpers';
+import { billStatusLabel } from '../bill-status';
 import { DataGridComponent } from '@shared/components/data-grid/data-grid.component';
 import { GridKeyColumn, GridParameter } from '@shared/components/data-grid/data-grid.interfaces';
 import { NoContentComponent } from '@shared/components/no-content/no-content.component';
@@ -249,7 +249,7 @@ export class BillingOverview {
     return {
       field: 'status',
       header: 'Status',
-      valueFn: (bill: BillRollup) => getDisplayName(bill.status),
+      valueFn: (bill: BillRollup) => billStatusLabel(bill.status),
       valueClassMapper: (bill: BillRollup) => this.statusClass(bill),
     };
   }

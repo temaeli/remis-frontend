@@ -167,8 +167,8 @@ export interface ApplicationFee {
 }
 
 export const APPLICATION_UNIT_FEES = gql`
-  query applicationUnitFees($unitUid: String) {
-    applicationUnitFees(unitUid: $unitUid) {
+  query applicationUnitFees($unitUid: String, $applicationType: ApplicationType) {
+    applicationUnitFees(unitUid: $unitUid, applicationType: $applicationType) {
       id
       name
       amount
@@ -183,9 +183,17 @@ export const OPEN_APPLICATION_UNITS = gql`
       id
       name
       assignedNumber
+      area
     }
   }
 `;
+
+/**
+ * A unit's size as the applicant reads it, e.g. "Size 85 m²", shown as a bold
+ * blue tag after the unit's name in the unit lists. Null when it has none.
+ */
+export const unitSizeTag = (unit: { area?: number | null }): string | null =>
+  unit.area != null && Number(unit.area) > 0 ? `Size ${money(Number(unit.area))} m²` : null;
 
 /** An amount as the applicant reads it: 5,000,000. */
 export const money = (amount: number): string =>

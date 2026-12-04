@@ -69,6 +69,12 @@ export interface EntityLinkField {
    * 'BigDecimal'`.
    */
   gqlType?: string;
+
+  /**
+   * Turns what was typed into what the mutation takes, where the two differ in
+   * unit, e.g. days typed and seconds sent. Left out, the value goes as typed.
+   */
+  toArg?: (typed: unknown) => unknown;
 }
 
 export interface EntityLinkConfig {
@@ -115,6 +121,22 @@ export interface EntityLinkConfig {
   extraFields?: EntityLinkField[];
 
   /**
+   * More of the row to ask for, beyond the far side and the extra fields — such
+   * as the keys a grouped column merges its cells on.
+   */
+  extraGqlFields?: string;
+
+  /**
+   * For a row that is a record of its owner rather than a link to another
+   * record: the far side (`targetArg`) is set by one of the extra fields, so
+   * the form does not ask for it a second time.
+   */
+  noTargetPicker?: boolean;
+
+  /** The button's verb, e.g. "Record". Defaults to "Link". */
+  linkVerb?: string;
+
+  /**
    * Replaces the panel's Link button — for a link whose far side is made and
    * linked by one call of its own, such as a finding written straight onto an
    * inspection.
@@ -140,15 +162,17 @@ const buildGql = (config: EntityLinkConfig) => {
     ${config.targetGqlFields ?? sideGqlFields}
   }
   ${extraSelection(extras)}
+  ${config.extraGqlFields ?? ''}
 `;
 
   //  The owner and the target are always uids, so always String; an extra
   //  column says its own type, since the backend types those after the column.
+  // Each argument once: with noTargetPicker the target is also an extra field.
   const args: { name: string; type: string }[] = [
     { name: ownerArg, type: 'String' },
     { name: targetArg, type: 'String' },
     ...extras.map((extra) => ({ name: extra.arg, type: extra.gqlType ?? 'String' })),
-  ];
+  ].filter((arg, i, all) => all.findIndex((other) => other.name === arg.name) === i);
   const declared = args.map((arg) => `$${arg.name}: ${arg.type}`).join(', ');
   const passed = args.map((arg) => `${arg.name}: $${arg.name}`).join(', ');
 
@@ -183,28 +207,33 @@ function linkBtn(
   documents: ReturnType<typeof buildGql>,
   ownerUid?: string,
 ): ActionButton {
+  const verb = config.linkVerb ?? 'Link';
   return {
     icon: 'add',
-    label: `Link ${config.label}`,
+    label: `${verb} ${config.label}`,
     class: 'btn-add-primary',
     click: () => {
       const close$ = new Subject<void>();
       const formParameter: FormParameters = {
         model: {},
-        title: `Link ${config.label}`,
+        title: `${verb} ${config.label}`,
         fields: [
-          {
-            key: config.targetArg,
-            label: config.label,
-            type: FieldType.select,
-            optionsVariables: {
-              labelKey: 'name',
-              valueKey: 'id',
-              fetchParameter: { query: config.optionsQuery },
-            },
-            validations: [VALIDATOR_REQUIRED],
-            class: 'col-span-full',
-          },
+          ...(config.noTargetPicker
+            ? []
+            : [
+                {
+                  key: config.targetArg,
+                  label: config.label,
+                  type: FieldType.select,
+                  optionsVariables: {
+                    labelKey: 'name',
+                    valueKey: 'id',
+                    fetchParameter: { query: config.optionsQuery },
+                  },
+                  validations: [VALIDATOR_REQUIRED],
+                  class: 'col-span-full',
+                } as FieldConfig,
+              ]),
           ...(config.extraFields ?? []).map(
             (extra) => ({ ...extra.field, key: extra.arg }) as FieldConfig,
           ),
@@ -212,9 +241,13 @@ function linkBtn(
         closeAction$: close$,
 
         onSubmit: async (value: any) => {
+          const args = { ...value };
+          for (const extra of config.extraFields ?? []) {
+            if (extra.toArg && extra.arg in args) args[extra.arg] = extra.toArg(args[extra.arg]);
+          }
           await comp.fs.fetch({
             notify: true,
-            variables: { [config.ownerArg]: ownerUid, ...value },
+            variables: { [config.ownerArg]: ownerUid, ...args },
             mutation: documents.link,
             successFn: (res) => {
               entityLink$.next(res?.data);
@@ -235,17 +268,19 @@ function unlinkBtn(
   config: EntityLinkConfig,
   documents: ReturnType<typeof buildGql>,
 ): ActionButton {
+  // A record of its owner is removed, not unlinked.
+  const record = !!config.noTargetPicker;
   return {
-    icon: 'block',
-    label: 'Unlink',
+    icon: record ? 'delete' : 'block',
+    label: record ? 'Remove' : 'Unlink',
     class: 'text-danger',
     confirmDataMapper: (row: any) => ({
-      title: 'UNLINK',
-      confirmText: 'UNLINK',
+      title: record ? `Remove ${config.label}` : 'UNLINK',
+      confirmText: record ? 'REMOVE' : 'UNLINK',
       confirmButtonColor: 'red',
-      message: `Are you sure you want to unlink <b class='text-danger'>${
-        row?.[config.field]?.name ?? ''
-      }</b> ?`,
+      message: record
+        ? `Are you sure you want to remove this ${config.label.toLowerCase()}?`
+        : `Are you sure you want to unlink <b class='text-danger'>${row?.[config.field]?.name ?? ''}</b> ?`,
     }),
     click: async (row: any) => {
       await comp.fs.fetch({

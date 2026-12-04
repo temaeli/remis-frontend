@@ -70,25 +70,6 @@ export const UNIT_OF_MEASURE = defineLookup({
   ],
 });
 
-/** What an inventory item is linked to. Each link shows on the other record's page too. */
-const ALL_ENTRIES = gql`
-  query allEntries {
-    allEntries {
-      id
-      name
-    }
-  }
-`;
-
-const ALL_EXITS = gql`
-  query allExits {
-    allExits {
-      id
-      name
-    }
-  }
-`;
-
 /**
  * The people and organisation registers. They have no lookup screen here — they
  * are party records, not inventory configuration — but a move-in link names
@@ -142,6 +123,23 @@ const quantityField: EntityLinkField = {
 };
 
 /** What the move was recorded under. */
+/**
+ * When the items moved: `entry_date` / `exit_date` (DBA, 2026-11-22), both
+ * timestamps defaulting to now. Left empty, the backend records now.
+ */
+const dateField = (arg: 'entryDate' | 'exitDate', label: string): EntityLinkField => ({
+  arg,
+  gqlType: 'LocalDateTime',
+  rowField: arg,
+  column: { field: arg, header: label, type: 'dateTime' },
+  field: {
+    label,
+    hint: 'Left empty, now',
+    type: FieldType.dateTime,
+    class: 'col-span-full',
+  },
+});
+
 const referenceField = (hint: string): EntityLinkField => ({
   arg: 'referenceNumber',
   rowField: 'referenceNumber',
@@ -171,6 +169,7 @@ const ALL_BUSINESS_NAMES = gql`
  * which the backend enforces.
  */
 export const MOVE_IN_FIELDS: EntityLinkField[] = [
+  dateField('entryDate', 'Moved In'),
   personField('Received By'),
   {
     arg: 'businessNameUid',
@@ -211,6 +210,7 @@ export const MOVE_IN_FIELDS: EntityLinkField[] = [
  * reference, and how many.
  */
 export const MOVE_OUT_FIELDS: EntityLinkField[] = [
+  dateField('exitDate', 'Moved Out'),
   personField('Handed Back By'),
   referenceField('What the hand-back was recorded under, up to 100 characters'),
   quantityField,
@@ -229,33 +229,52 @@ const INVENTORY_LINKS: EntityLinkConfig[] = [
     permission: 'INVENTORY_ASSET',
     optionsQuery: ALL_ASSETS,
   },
-  // Move-ins and move-outs: the items a tenant received, and handed back.
-  // The move-in also records who received them and under what paperwork.
+  // Move-ins and move-outs: dated records on the item itself (DBA, 2026-11-22),
+  // no longer tied to a unit's Entry or Exit. The person they went to or came
+  // back from is one of the record's own fields, so there is no separate
+  // picker, and the buttons record and remove rather than link and unlink.
+  // The database refuses a move-in of other than the whole stock, a move-out
+  // that would take out more than is held in total, and (as the DBA wrote it)
+  // a move-out not dated before every move-in.
   {
     entity: 'InventoryEntry',
     byOwnerQuery: 'inventoryEntriesByInventory',
     ownerArg: 'inventoryUid',
-    targetArg: 'entryUid',
-    field: 'entry',
+    targetArg: 'personUid',
+    field: 'person',
     label: 'Move-in',
     pluralLabel: 'Move-ins',
     icon: 'login',
     permission: 'INVENTORY_ENTRY',
-    optionsQuery: ALL_ENTRIES,
+    optionsQuery: ALL_PEOPLE,
+    targetGqlFields: `
+      id
+      name
+    `,
+    noTargetPicker: true,
+    linkVerb: 'Record',
     extraFields: MOVE_IN_FIELDS,
+    columns: ['index', ...MOVE_IN_FIELDS.map((extra) => extra.column!), 'actions'],
   },
   {
     entity: 'InventoryExit',
     byOwnerQuery: 'inventoryExitsByInventory',
     ownerArg: 'inventoryUid',
-    targetArg: 'exitUid',
-    field: 'exit',
+    targetArg: 'personUid',
+    field: 'person',
     label: 'Move-out',
     pluralLabel: 'Move-outs',
     icon: 'logout',
     permission: 'INVENTORY_EXIT',
-    optionsQuery: ALL_EXITS,
+    optionsQuery: ALL_PEOPLE,
+    targetGqlFields: `
+      id
+      name
+    `,
+    noTargetPicker: true,
+    linkVerb: 'Record',
     extraFields: MOVE_OUT_FIELDS,
+    columns: ['index', ...MOVE_OUT_FIELDS.map((extra) => extra.column!), 'actions'],
   },
 ];
 
