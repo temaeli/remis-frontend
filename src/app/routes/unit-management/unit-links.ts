@@ -771,9 +771,9 @@ const ALL_REGISTRY_MASTER_PLAN = gql`
   }
 `;
 
-const ALL_REGISTRY_PROJECT = gql`
-  query allRegistryProjects {
-    allRegistryProjects {
+const ALL_PROJECT = gql`
+  query allProjects {
+    allProjects {
       id
       name
     }
@@ -1467,18 +1467,6 @@ const UNIT_LINKS: EntityLinkConfig[] = [
     icon: 'report_problem',
     permission: 'UNIT_PROBLEM',
     optionsQuery: ALL_PROBLEM,
-  },
-  {
-    entity: 'UnitProject',
-    byOwnerQuery: 'unitProjectsByUnit',
-    ownerArg: 'unitUid',
-    targetArg: 'projectUid',
-    field: 'project',
-    label: 'Project',
-    pluralLabel: 'Projects',
-    icon: 'suitcase',
-    permission: 'UNIT_PROJECT',
-    optionsQuery: ALL_REGISTRY_PROJECT,
   },
   {
     entity: 'UnitPurchase',
@@ -2614,7 +2602,7 @@ const LINKS_BY_RECORD: Record<string, EntityLinkConfig[]> = {
       pluralLabel: 'Projects',
       icon: 'suitcase',
       permission: 'PROJECT_SP_CODE',
-      optionsQuery: ALL_REGISTRY_PROJECT,
+      optionsQuery: ALL_PROJECT,
     },
     {
       entity: 'UnitSpCode',
@@ -3207,7 +3195,7 @@ const LINKS_BY_RECORD: Record<string, EntityLinkConfig[]> = {
       optionsQuery: ALL_UNIT,
     },
   ],
-  RegistryProject: [
+  Project: [
     // The expenses and the bill headers that belong to a project
     // (projects_expenses, projects_bill_headers).
     {
@@ -3233,18 +3221,6 @@ const LINKS_BY_RECORD: Record<string, EntityLinkConfig[]> = {
       icon: 'bill',
       permission: 'PROJECT_BILL_HEADER',
       optionsQuery: ALL_BILL_HEADER,
-    },
-    {
-      entity: 'UnitProject',
-      byOwnerQuery: 'unitProjectsByProject',
-      ownerArg: 'projectUid',
-      targetArg: 'unitUid',
-      field: 'unit',
-      label: 'Unit',
-      pluralLabel: 'Units',
-      icon: 'domain',
-      permission: 'UNIT_PROJECT',
-      optionsQuery: ALL_UNIT,
     },
   ],
   Rent: [

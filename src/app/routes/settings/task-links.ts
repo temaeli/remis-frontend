@@ -164,9 +164,9 @@ const allPhases = gql`
   }
 `;
 
-const allRegistryProjects = gql`
-  query allRegistryProjects {
-    allRegistryProjects {
+const allProjects = gql`
+  query allProjects {
+    allProjects {
       id
       name
     }
@@ -380,7 +380,7 @@ const TASK_LINKS: TaskLinkConfig[] = [
     pluralLabel: 'Projects',
     icon: 'project',
     permission: 'TASK_PROJECT',
-    optionsQuery: allRegistryProjects,
+    optionsQuery: allProjects,
   },
   {
     entity: 'TaskFloor',

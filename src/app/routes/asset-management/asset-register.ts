@@ -13,7 +13,7 @@ import {
 import { ActionButton } from '@shared/components/action-buttons/action-buttons.inteface';
 import { navigateRelativeTo } from '@shared/components/view-component/view.helpers';
 import { responseGqlFields } from '@shared/fetch/graphql.constants';
-import { descriptionField, lookupChildGqlFields, LookupModule, nameField } from '@shared/lookup';
+import { lookupChildGqlFields, LookupModule } from '@shared/lookup';
 import {
   coordinateFields,
   landRegistrationToModel,
@@ -29,33 +29,25 @@ import {
  *
  *   Asset → Location → Parcel → Tenure → Owners → Acquisition
  *
- * The four land steps appear only once a subcategory under a land type is
- * picked, so anything else goes straight from Asset to Acquisition.
+ * The four land steps appear only once a land asset type is picked, so
+ * anything else goes straight from Asset to Acquisition.
  *
  * A hidden step's fields would still be required, so each land field is also
  * given a show-condition on `forLand`. The form clears a hidden field's
  * validators, which is what lets a non-land asset be submitted. `forLand` is a
- * hidden control the subcategory picker sets.
+ * hidden control the asset type picker sets.
  *
- * The land registration and the acquisition take their name and description
- * from the asset, so they are typed once.
+ * The land registration and the acquisition use the asset's name and
+ * description, so they are typed once.
  */
 
-/** Every subcategory with its category and type, so the picker can show the path. */
-const REGISTER_ASSET_SUBCATEGORIES = gql`
-  query registerAssetSubcategories {
-    allAssetSubcategories {
+/** Every type and its land flag, used by the registration picker. */
+const REGISTER_ASSET_TYPES = gql`
+  query registerAssetTypes {
+    allAssetTypes {
       id
       name
-      assetCategory {
-        id
-        name
-        assetType {
-          id
-          name
-          forLand
-        }
-      }
+      forLand
     }
   }
 `;
@@ -68,13 +60,13 @@ export const REGISTER_ASSET = gql`
   }
 `;
 
-interface SubcategoryRow {
+interface AssetTypeRow {
   id: string;
   name: string;
-  assetCategory?: { name?: string; assetType?: { name?: string; forLand?: boolean } };
+  forLand?: boolean;
 }
 
-const ASSET_KEYS = ['assetSubcategoryUid', 'name', 'description', 'forDevelopment', 'forSelling'];
+const ASSET_KEYS = ['assetTypeUid', 'name', 'description', 'forDevelopment', 'forSelling'];
 
 /**
  * What the asset is meant for — the two flags the assets table requires. Here
@@ -102,9 +94,6 @@ const ACQUISITION_KEYS = [
   'acquisitionValue',
   'acquisitionDate',
 ];
-
-/** The land registration's own name and description, typed on the Location step. */
-const LAND_NAME_KEYS = ['landName', 'landDescription'];
 
 /** Shown only for land. Steps read the control's value; fields use the checker. */
 const LAND_STEP: ShowWhen[] = [{ key: 'forLand', value: true }];
@@ -165,17 +154,14 @@ export function registerAssetBtn(comp: BaseComponent, lookup: LookupModule): Act
 }
 
 async function openRegisterForm(comp: BaseComponent, lookup: LookupModule): Promise<void> {
-  const rows: SubcategoryRow[] =
-    (await comp.fs.fetch({ query: REGISTER_ASSET_SUBCATEGORIES, loadingOn: 'content' })) ?? [];
+  const rows: AssetTypeRow[] =
+    (await comp.fs.fetch({ query: REGISTER_ASSET_TYPES, loadingOn: 'content' })) ?? [];
 
-  const landIds = new Set(rows.filter((r) => r.assetCategory?.assetType?.forLand).map((r) => r.id));
-  // "Land › Residential › Plot", sorted so each type's entries sit together.
+  const landIds = new Set(rows.filter((r) => r.forLand).map((r) => r.id));
   const options: Option[] = rows
     .map((r) => ({
       value: r.id,
-      label: [r.assetCategory?.assetType?.name, r.assetCategory?.name, r.name]
-        .filter(Boolean)
-        .join(' › '),
+      label: r.name,
     }))
     .sort((a, b) => a.label.localeCompare(b.label));
 
@@ -189,7 +175,6 @@ async function openRegisterForm(comp: BaseComponent, lookup: LookupModule): Prom
       name: 'Location',
       icon: 'location_on',
       keys: [
-        ...LAND_NAME_KEYS,
         'regionUid',
         'districtUid',
         'councilUid',
@@ -242,9 +227,9 @@ async function openRegisterForm(comp: BaseComponent, lookup: LookupModule): Prom
     closeAction$: close$,
     fields: [
       {
-        key: 'assetSubcategoryUid',
-        label: 'What are you registering?',
-        hint: 'Type to search. Land adds location, parcel, tenure and owner steps.',
+        key: 'assetTypeUid',
+        label: 'Asset Type',
+        hint: 'A land asset type adds one parcel with its location, tenure, and owner details.',
         type: FieldType.select,
         options,
         searchKeys: ['label'],
@@ -271,8 +256,6 @@ async function openRegisterForm(comp: BaseComponent, lookup: LookupModule): Prom
       ...intendedUseFields(),
       // Set by the picker above; drives which steps show. Never sent.
       { key: 'forLand', type: FieldType.toggle, visible: false, ignoreOnSubmit: true },
-      landOnly(nameField('landName', 'Land Registration Name')),
-      landOnly(descriptionField('landDescription', 'Land Registration Description')),
       ...locationCascadeFields().map(landOnly),
       ...coordinateFields().map(landOnly),
       ...parcelFields().map(landOnly),
@@ -283,18 +266,17 @@ async function openRegisterForm(comp: BaseComponent, lookup: LookupModule): Prom
     formSteppers: steps,
     stepperAppearance: 'fill',
     onSubmit: async (value: Record<string, unknown>) => {
-      const isLand = landIds.has(value['assetSubcategoryUid'] as string);
+      const isLand = landIds.has(value['assetTypeUid'] as string);
       const input: Record<string, unknown> = {
         ...pick(value, ASSET_KEYS),
         ...pick(value, ACQUISITION_KEYS),
       };
       if (isLand) {
-        // Whatever is left after the asset and acquisition keys is the parcel,
-        // named and described by its own two fields.
+        // Whatever is left after the asset and acquisition keys is the parcel.
+        // The backend supplies the parcel record's name and description from
+        // the asset itself.
         const land = { ...value };
-        [...ASSET_KEYS, ...ACQUISITION_KEYS, ...LAND_NAME_KEYS].forEach((key) => delete land[key]);
-        land['name'] = value['landName'];
-        land['description'] = value['landDescription'];
+        [...ASSET_KEYS, ...ACQUISITION_KEYS].forEach((key) => delete land[key]);
         input['land'] = land;
       }
       await register(comp, lookup, input, close$);

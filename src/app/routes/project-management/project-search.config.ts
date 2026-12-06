@@ -28,8 +28,7 @@ const named = `id uid: id name assignedNumber`;
 /** The lists the link columns pick from. */
 const OPTIONS: Record<string, DocumentNode> = {
   people: gql`query allBioData { allBioData { id uid: id name } }`,
-  projects: gql`query allRegistryProjects { allRegistryProjects { ${named} } }`,
-  projectSubcategories: gql`query allProjectSubcategories { allProjectSubcategories { ${named} } }`,
+  projects: gql`query allProjects { allProjects { ${named} } }`,
   expenses: gql`query allExpenses { allExpenses { ${named} } }`,
   tasks: gql`query allTasks { allTasks { ${named} } }`,
   units: gql`query allUnits { allUnits { ${named} } }`,
@@ -66,35 +65,27 @@ const PROJECTS: SearchTable = {
   label: 'Projects',
   permissions: ['ROLE_VIEW_ALL_PROJECT', 'ROLE_VIEW_PROJECT'],
   ...queries(
-    'registryProjectsBy',
-    'countRegistryProjectsBy',
-    'RegistryProjectSearchField',
+    'projectsBy',
+    'countProjectsBy',
+    'ProjectSearchField',
     `${audit}
     assignedNumber
     name
     description
     days
     startedAt
-    endedAt
-    projectSubcategory { ${ref} }`,
+    endedAt`,
   ),
   columns: [
     ...namedColumns('Project', 'ASSIGNED_NUMBER'),
     { value: 'DAYS', label: 'Days', kind: 'number' },
     { value: 'STARTED_AT', label: 'Start date', kind: 'range' },
     { value: 'ENDED_AT', label: 'End date', kind: 'range' },
-    {
-      value: 'PROJECT_SUBCATEGORY',
-      label: 'Project subcategory',
-      kind: 'uuid',
-      options: 'projectSubcategories',
-    },
   ],
   keyColumns: [
     'index',
     'assignedNumber as Number',
     'name',
-    'projectSubcategory.name as Subcategory',
     { field: 'days', header: 'Days', type: 'number' },
     { field: 'startedAt', header: 'Starts', type: 'dateTime' },
     { field: 'endedAt', header: 'Ends', type: 'dateTime' },
@@ -332,33 +323,6 @@ const UNIT_STATUSES: SearchTable = {
   ],
 };
 
-const UNIT_PROJECTS: SearchTable = {
-  key: 'unit-projects',
-  label: 'Unit Projects',
-  permissions: ['ROLE_VIEW_ALL_UNIT_PROJECT', 'ROLE_VIEW_UNIT_PROJECT'],
-  ...queries(
-    'unitProjectsBy',
-    'countUnitProjectsBy',
-    'UnitProjectSearchField',
-    `id
-    uid: id
-    unit { ${ref} assignedNumber }
-    project { ${ref} assignedNumber }`,
-  ),
-  columns: [
-    { value: 'ID', label: 'Link id', kind: 'uuid' },
-    { value: 'UNIT', label: 'Unit', kind: 'uuid', options: 'units' },
-    { value: 'PROJECT', label: 'Project', kind: 'uuid', options: 'projects' },
-  ],
-  keyColumns: [
-    'index',
-    'project.assignedNumber as Project Number',
-    'project.name as Project',
-    'unit.assignedNumber as Unit Number',
-    'unit.name as Unit',
-  ],
-};
-
 const UNIT_FEES: SearchTable = {
   key: 'unit-fees',
   label: 'Unit Fees',
@@ -405,7 +369,6 @@ export const PROJECT_SEARCH_TABLES: SearchTable[] = [
   TASK_EXPENSES,
   TASK_STATUSES,
   UNIT_STATUSES,
-  UNIT_PROJECTS,
   UNIT_FEES,
 ];
 

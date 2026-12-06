@@ -15,6 +15,7 @@ import {
   openLookupForm,
 } from '@shared/lookup';
 import { openOwnerForm } from './land-registration-panels';
+import { landRegistrationGqlFields, landRegistrationToModel } from './land-registration';
 
 /**
  * What can be done to an asset, from its own page — and its row menu — with the
@@ -51,7 +52,7 @@ export interface AssetLinkTarget {
 const DISPOSABLE = ['VERIFIED', 'AVAILABLE', 'UNDER_MAINTENANCE', 'DISPUTED', 'INACTIVE'];
 
 const isDisposed = (asset?: Lookup) => asset?.['status'] === 'DISPOSED';
-const isLand = (asset?: Lookup) => !!asset?.['assetSubcategory']?.assetCategory?.assetType?.forLand;
+const isLand = (asset?: Lookup) => !!asset?.['assetType']?.forLand;
 
 /** Now in local time as "2026-11-01T09:30:00" — toISOString alone would give UTC. */
 const now = () => {
@@ -77,9 +78,12 @@ const ALL_PEOPLE = gql`
 `;
 
 const LAND_REGISTRATION_OF_ASSET = gql`
-  query landRegistrationsByAsset($assetUid: String) {
-    landRegistrationsByAsset(assetUid: $assetUid) {
+  query landRegistrationByAsset($assetUid: String) {
+    landRegistrationByAsset(assetUid: $assetUid) {
       id
+      name
+      description
+      ${landRegistrationGqlFields}
     }
   }
 `;
@@ -101,7 +105,7 @@ export function assetActions(
       label: 'Verify',
       toolTip: 'Record a check of this asset — a pass moves a pending asset to Verified',
       hideFunction: (a?: Lookup) => !a || isDisposed(a),
-      // The asset is carried; the form asks for the name, description and outcome.
+      // The asset is carried; the form asks for the outcome and optional remarks.
       click: (a: Lookup) => openOnAsset(lookups.verification, { assetUid: a?.id }),
       permissions: lookups.verification.upsertPermissions,
     },
@@ -114,12 +118,20 @@ export function assetActions(
       permissions: ['ROLE_CREATE_VALUATION'],
     },
     {
+      icon: 'edit',
+      label: 'Edit Parcel',
+      toolTip: 'Update the parcel registration attached to this land asset',
+      hideFunction: (a?: Lookup) => !a || isDisposed(a) || !isLand(a),
+      click: (a: Lookup) => editParcel(comp, asset, lookups.landRegistration, a),
+      permissions: ['ROLE_UPDATE_LAND_REGISTRATION'],
+    },
+    {
       icon: 'users',
       label: 'Add Owner',
-      toolTip: 'Add a holder to this land — register the land first if it has none',
+      toolTip: 'Manage owners recorded on this land parcel',
       hideFunction: (a?: Lookup) => !a || isDisposed(a) || !isLand(a),
-      click: (a: Lookup) => addOwner(comp, asset, lookups.landRegistration, a),
-      permissions: ['ROLE_CREATE_LAND_REGISTRATION', 'ROLE_UPDATE_LAND_REGISTRATION'],
+      click: (a: Lookup) => addOwner(comp, a),
+      permissions: ['ROLE_CREATE_LAND_REGISTRATION_OWNER', 'ROLE_UPDATE_LAND_REGISTRATION_OWNER'],
     },
     {
       icon: 'link',
@@ -202,27 +214,45 @@ function openValueForm(comp: BaseComponent, asset: LookupModule, a: Lookup) {
   comp.vs?.openModal(FormComponent, formParameter, '45%');
 }
 
-/**
- * Owners hang off the land registration, not the asset. With one, the owner
- * form opens on it; with none yet, the land registration form opens instead,
- * since an owner needs a parcel to own.
- */
-async function addOwner(
+/** Opens the existing parcel form from the land asset that owns it. */
+async function editParcel(
   comp: BaseComponent,
   asset: LookupModule,
   landRegistration: LookupModule,
   a: Lookup,
 ) {
-  const registrations: { id: string }[] =
-    (await comp.fs.fetch({ query: LAND_REGISTRATION_OF_ASSET, variables: { assetUid: a?.id } })) ??
-    [];
+  const registration: Lookup | undefined = await comp.fs.fetch({
+    query: LAND_REGISTRATION_OF_ASSET,
+    variables: { assetUid: a?.id },
+  });
 
-  if (!registrations.length) {
-    comp.notify.info(`Register the land for ${a?.name} first — its owners go on the registration.`);
-    landRegistration.changed$.pipe(take(1)).subscribe(() => asset.changed$.next(undefined));
-    openLookupForm(comp, landRegistration, { assetUid: a?.id });
+  if (!registration?.id) {
+    comp.notify.error(
+      'No parcel registration is attached to this land asset. Parcels must be created through Register Asset.',
+    );
     return;
   }
 
-  await openOwnerForm(comp, registrations[0].id)();
+  landRegistration.changed$.pipe(take(1)).subscribe(() => asset.changed$.next(undefined));
+  openLookupForm(comp, landRegistration, {
+    ...registration,
+    ...landRegistrationToModel(registration),
+  });
+}
+
+/** Owners belong to the asset's single parcel registration. */
+async function addOwner(comp: BaseComponent, a: Lookup) {
+  const registration: Lookup | undefined = await comp.fs.fetch({
+    query: LAND_REGISTRATION_OF_ASSET,
+    variables: { assetUid: a?.id },
+  });
+
+  if (!registration?.id) {
+    comp.notify.error(
+      'No parcel registration is attached to this land asset. Parcels must be created through Register Asset.',
+    );
+    return;
+  }
+
+  await openOwnerForm(comp, registration.id as string)();
 }

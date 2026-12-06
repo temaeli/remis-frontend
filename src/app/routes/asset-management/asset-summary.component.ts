@@ -110,15 +110,12 @@ export class AssetSummaryComponent {
   });
 
   readonly isLand = computed(
-    () => !!this.record()['assetSubcategory']?.assetCategory?.assetType?.forLand,
+    () => !!this.record()['assetType']?.forLand,
   );
 
-  /** "Land › Residential › Plot". */
+  /** The asset's single registered type. */
   readonly classification = computed(() => {
-    const sub = this.record()['assetSubcategory'];
-    return [sub?.assetCategory?.assetType?.name, sub?.assetCategory?.name, sub?.name]
-      .filter(Boolean)
-      .join(' › ');
+    return this.record()['assetType']?.name ?? '';
   });
 
   readonly status = computed(() => this.label(this.record()['status']));

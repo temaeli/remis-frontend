@@ -9,11 +9,8 @@ import { MODULE_DASHBOARD_QUERIES } from '@shared/components/module-dashboard/mo
 import { Lookup } from '@shared/lookup';
 import {
   ASSET,
-  ASSET_CATEGORY,
-  ASSET_SUBCATEGORY,
   ASSET_TYPE,
   ASSET_VERIFICATION,
-  LAND_REGISTRATION,
 } from '../asset-lookups';
 
 interface Tile {
@@ -48,8 +45,7 @@ const humanise = (value: string) =>
           {{ totalAssets() | number }}
         </p>
         <p class="text-sm text-gray-500">
-          across {{ typeCount() | number }} types and
-          {{ subcategoryCount() | number }} subcategories
+          across {{ typeCount() | number }} asset types
         </p>
       </section>
 
@@ -122,27 +118,10 @@ export class Dashboard extends BaseComponent implements OnInit {
 
   readonly totalAssets = computed(() => this.assets().length);
   readonly typeCount = computed(() => this.counts()['types'] ?? 0);
-  readonly subcategoryCount = computed(() => this.counts()['subcategories'] ?? 0);
-
   readonly tiles = computed<Tile[]>(() => {
     const c = this.counts();
     return [
       { label: 'Asset types', value: c['types'] ?? 0, route: 'configurations/asset-types' },
-      {
-        label: 'Asset categories',
-        value: c['categories'] ?? 0,
-        route: 'configurations/asset-categories',
-      },
-      {
-        label: 'Asset subcategories',
-        value: c['subcategories'] ?? 0,
-        route: 'configurations/asset-subcategories',
-      },
-      {
-        label: 'Land registrations',
-        value: c['landRegistrations'] ?? 0,
-        route: 'land-registrations',
-      },
       { label: 'Verifications', value: c['verifications'] ?? 0, route: 'asset-verifications' },
     ];
   });
@@ -177,16 +156,8 @@ export class Dashboard extends BaseComponent implements OnInit {
   private async load(): Promise<void> {
     const asList = (res: any): any[] => (Array.isArray(res) ? res : (res?.data ?? []));
 
-    const [assets, types, categories, subcategories, landRegistrations, verifications] =
-      await Promise.all(
-        [
-          ASSET,
-          ASSET_TYPE,
-          ASSET_CATEGORY,
-          ASSET_SUBCATEGORY,
-          LAND_REGISTRATION,
-          ASSET_VERIFICATION,
-        ]
+    const [assets, types, verifications] = await Promise.all(
+        [ASSET, ASSET_TYPE, ASSET_VERIFICATION]
           .map((lookup) => lookup.gql.all)
           .map((query) =>
             // One failing query should leave the rest of the dashboard readable.
@@ -200,9 +171,6 @@ export class Dashboard extends BaseComponent implements OnInit {
     this.assets.set(assets as Lookup[]);
     this.counts.set({
       types: types.length,
-      categories: categories.length,
-      subcategories: subcategories.length,
-      landRegistrations: landRegistrations.length,
       verifications: verifications.length,
     });
 

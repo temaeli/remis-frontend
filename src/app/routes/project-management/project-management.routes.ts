@@ -73,8 +73,7 @@ export const PROJECT_MANAGEMENT_ROUTES: TypedRoutes = [
   })),
 
   /**
-   * Reference data that classifies the register. Grouped behind one menu and kept
-   * last, so the operational screens above lead.
+   * Project reference data and planning settings.
    *
    * The parent declares no permissions of its own: MenuService aggregates the
    * children's, so the group appears when a user can reach at least one of them.
@@ -89,7 +88,7 @@ export const PROJECT_MANAGEMENT_ROUTES: TypedRoutes = [
       icon: 'settings',
     },
     children: [
-      { path: '', redirectTo: 'project-categories', pathMatch: 'full' },
+      { path: '', redirectTo: 'cost-types', pathMatch: 'full' },
       ...lookupRoutes(PROJECT_CONFIGURATION_LOOKUPS),
       {
         path: 'planning',

@@ -44,8 +44,8 @@ const ALL_UNITS = gql`
 `;
 
 const ALL_PROJECTS = gql`
-  query allRegistryProjects {
-    allRegistryProjects {
+  query allProjects {
+    allProjects {
       id
       name
     }

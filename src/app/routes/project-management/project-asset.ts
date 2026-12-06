@@ -90,8 +90,8 @@ export const ALL_ASSETS_FOR_LINK = gql`
 `;
 
 export const ALL_PROJECTS_FOR_LINK = gql`
-  query allRegistryProjects {
-    allRegistryProjects {
+  query allProjects {
+    allProjects {
       id
       name
     }

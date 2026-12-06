@@ -8,7 +8,11 @@ import {
   QUANTITATIVE_PARAMETER_VALUE,
 } from '@routes/settings/project-setting-lookups';
 
-import { ASSET_CONFIGURATION_LOOKUPS, ASSET_LOOKUPS, ASSET_RECORD_LOOKUPS } from './asset-lookups';
+import {
+  ASSET_CONFIGURATION_LOOKUPS,
+  ASSET_LOOKUPS,
+  ASSET_RECORD_LOOKUPS,
+} from './asset-lookups';
 
 /**
  * The lists an asset's "Link to…" picks its assessment from, kept here as well
@@ -64,9 +68,8 @@ export const ASSET_MANAGEMENT_ROUTES: TypedRoutes = [
   },
 
   /**
-   * Every land registration, verification, acquisition, disposal, valuation and
-   * connection across all assets. Off the menu: all of it is done and seen from
-   * the asset's own page. The lists are still reachable at /records/<slug>.
+   * Asset verifications, acquisitions, disposals, valuations and connections
+   * across assets. Parcel registration stays on the land asset's own page.
    */
   {
     path: 'records',
@@ -76,7 +79,7 @@ export const ASSET_MANAGEMENT_ROUTES: TypedRoutes = [
       icon: 'list',
     },
     children: [
-      { path: '', redirectTo: 'land-registrations', pathMatch: 'full' },
+      { path: '', redirectTo: 'asset-verifications', pathMatch: 'full' },
       ...lookupRoutes(ASSET_RECORD_LOOKUPS),
     ],
   },

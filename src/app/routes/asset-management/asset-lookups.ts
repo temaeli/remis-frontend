@@ -1,4 +1,5 @@
 import { gql } from '@apollo/client/core';
+import { responseGqlFields } from '@shared/fetch/graphql.constants';
 import { getDisplayName } from '@shared/components/view-component/view.helpers';
 import { BaseComponent } from '@shared/components/base-componet/base-component';
 import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
@@ -95,7 +96,7 @@ const flagColumn = (field: string, header?: string): GridKeyColumn => ({
   valueClassMapper: (row) => (row?.[field] ? 'text-success' : 'text-danger'),
 });
 
-//  The taxonomy that classifies the register.
+//  The type that classifies the register.
 
 export const ASSET_TYPE = defineLookup({
   slug: 'asset-types',
@@ -105,7 +106,7 @@ export const ASSET_TYPE = defineLookup({
   permission: 'ASSET_TYPE',
   label: 'Asset Type',
   pluralLabel: 'Asset Types',
-  subtitle: 'Broadest grouping of assets — land types carry land registrations',
+  subtitle: 'Asset classification — land types carry parcel registrations',
   icon: 'category',
   extraGqlFields: `
   forLand
@@ -121,62 +122,8 @@ export const ASSET_TYPE = defineLookup({
   ],
   extraColumns: [flagColumn('forLand', 'For Land')],
   extraContents: (comp, record) => [
-    lookupChildPanel(comp, () => ASSET_CATEGORY, ASSET_CATEGORIES_BY_TYPE, {
+    lookupChildPanel(comp, () => ASSET, ASSETS_BY_TYPE, {
       assetTypeUid: record?.id,
-    }),
-  ],
-});
-
-export const ASSET_CATEGORY = defineLookup({
-  slug: 'asset-categories',
-  generatedNumber: true,
-  entity: 'AssetCategory',
-  entityPlural: 'AssetCategories',
-  permission: 'ASSET_CATEGORY',
-  label: 'Asset Category',
-  pluralLabel: 'Asset Categories',
-  subtitle: 'Divisions of an asset type',
-  icon: 'list',
-  extraGqlFields: `
-  assetType {
-    ${lookupRefGqlFields}
-    forLand
-  }
-`,
-  extraFields: [parentSelect('assetTypeUid', 'Asset Type', ASSET_TYPE.gql.all)],
-  extraColumns: ['assetType.name as Type'],
-  toModel: (data) => ({ assetTypeUid: data?.assetType?.id }),
-  extraContents: (comp, record) => [
-    lookupChildPanel(comp, () => ASSET_SUBCATEGORY, ASSET_SUBCATEGORIES_BY_CATEGORY, {
-      assetCategoryUid: record?.id,
-    }),
-  ],
-});
-
-export const ASSET_SUBCATEGORY = defineLookup({
-  slug: 'asset-subcategories',
-  generatedNumber: true,
-  entity: 'AssetSubcategory',
-  entityPlural: 'AssetSubcategories',
-  permission: 'ASSET_SUBCATEGORY',
-  label: 'Asset Subcategory',
-  pluralLabel: 'Asset Subcategories',
-  subtitle: 'Divisions of an asset category — every asset is registered under one',
-  icon: 'list',
-  extraGqlFields: `
-  assetCategory {
-    ${lookupRefGqlFields}
-    assetType {
-      ${lookupRefGqlFields}
-    }
-  }
-`,
-  extraFields: [parentSelect('assetCategoryUid', 'Asset Category', ASSET_CATEGORY.gql.all)],
-  extraColumns: ['assetCategory.name as Category'],
-  toModel: (data) => ({ assetCategoryUid: data?.assetCategory?.id }),
-  extraContents: (comp, record) => [
-    lookupChildPanel(comp, () => ASSET, ASSETS_BY_SUBCATEGORY, {
-      assetSubcategoryUid: record?.id,
     }),
   ],
 });
@@ -198,21 +145,15 @@ export const ASSET = defineLookup({
   reserved
   forDevelopment
   forSelling
-  assetSubcategory {
+  assetType {
     ${lookupRefGqlFields}
-    assetCategory {
-      ${lookupRefGqlFields}
-      assetType {
-        ${lookupRefGqlFields}
-        forLand
-      }
-    }
+    forLand
   }
 `,
   // No Reserved toggle: reserved is a status, and a second control for the
   // same fact would let the two disagree.
   extraFields: [
-    parentSelect('assetSubcategoryUid', 'Asset Subcategory', ASSET_SUBCATEGORY.gql.all),
+    parentSelect('assetTypeUid', 'Asset Type', ASSET_TYPE.gql.all),
     ...intendedUseFields(),
   ],
   // The overview the summary and the tabs read. Computed per asset on the
@@ -244,7 +185,7 @@ export const ASSET = defineLookup({
 `,
   summary: AssetSummaryComponent,
   extraColumns: [
-    'assetSubcategory.name as Sub Category',
+    'assetType.name as Type',
     {
       field: 'status',
       header: 'Status',
@@ -252,7 +193,7 @@ export const ASSET = defineLookup({
       valueClassMapper: (row) => statusClass(row?.status),
     },
   ],
-  toModel: (data) => ({ assetSubcategoryUid: data?.assetSubcategory?.id }),
+  toModel: (data) => ({ assetTypeUid: data?.assetType?.id }),
   // A disposed asset is closed: the backend refuses edits, so say so up front.
   lockedWhen: (record) => record?.['status'] === 'DISPOSED',
   lockedReason: 'This asset is disposed and can no longer be changed',
@@ -281,7 +222,7 @@ export const ASSET = defineLookup({
    */
   extraContents: (comp, record) => {
     const assetUid = record?.id;
-    const forLand = !!record?.['assetSubcategory']?.assetCategory?.assetType?.forLand;
+    const forLand = !!record?.['assetType']?.forLand;
     const linked: string[] = record?.['linkedKinds'] ?? [];
     const has = (kind: string) => linked.includes(kind);
     const linkedOf = (kinds: string[]) => assetLinkPanels(comp, assetUid, kinds.filter(has));
@@ -390,9 +331,8 @@ function tabGroup(name: string, icon: string, children: ContentParameter[]): Con
 }
 
 /**
- * The Land tab. With a registration, the registration itself — its parcel, its
- * owners, encumbrances, map and corners — rather than a list to open. Without
- * one, the list with its Add, the asset already chosen.
+ * Parcel details and parcel-related records are shown below their owning asset.
+ * New parcels are created only by Register Asset.
  */
 function landTab(
   comp: BaseComponent,
@@ -400,15 +340,21 @@ function landTab(
   landUses: ContentParameter[],
 ): ContentParameter {
   const registration: Lookup | undefined = asset?.['landRegistration'];
-  const registrations = lookupChildPanel(
-    comp,
-    () => LAND_REGISTRATION,
-    LAND_REGISTRATIONS_BY_ASSET,
-    { assetUid: asset?.id },
-    registration ? {} : { presetModel: { assetUid: asset?.id } },
-  );
 
-  if (!registration) return tabGroup('Land', 'land_administration', [registrations, ...landUses]);
+  if (!registration) {
+    return tabGroup('Land', 'land_administration', [
+      {
+        type: 'details',
+        name: 'Parcel',
+        label: 'Parcel',
+        icon: 'straighten',
+        entity: {
+          registration: 'No parcel registration is attached. Create the parcel through Register Asset.',
+        },
+      },
+      ...landUses,
+    ]);
+  }
 
   return tabGroup('Land', 'land_administration', [
     {
@@ -432,11 +378,8 @@ function landTab(
         leaseTermYears: registration['leaseTermYears'],
       },
     },
-    // Owners, encumbrances, map and corners: the registration's own tabs.
     ...(LAND_REGISTRATION.extraContents?.(comp, registration) ?? []),
     ...landUses,
-    // The record itself, for editing the parcel.
-    { ...registrations, name: 'Registration', label: 'Registration' },
   ]);
 }
 
@@ -568,6 +511,16 @@ export const LAND_REGISTRATION = defineLookup({
   ],
   toModel: landRegistrationToModel,
 });
+
+// Parcel creation is owned by registerAsset; this mutation only edits the parcel
+// already attached to the asset.
+LAND_REGISTRATION.gql.save = gql`
+  mutation updateLandRegistration($input: LandRegistrationDtoInput) {
+    updateLandRegistration(input: $input) {
+      ${responseGqlFields(lookupChildGqlFields)}
+    }
+  }
+`;
 
 /**
  * How an asset entered the register: what it cost and when. No coordinates —
@@ -794,12 +747,12 @@ const outcomeColumn: GridKeyColumn = {
 };
 
 /**
- * One check of an asset: what was found, and optionally who, when and why.
+ * One check of an asset: what was found, when and why.
  *
  * Recorded from the asset's own page (Verify), so the asset is carried in a
- * hidden control rather than picked. The form asks for a name, a description and
- * the outcome; the rest is optional, with sensible defaults: the signed-in user,
- * now, and a remark written by the backend when none is given.
+ * hidden control rather than picked. The signed-in user is recorded as verifier;
+ * the system generates the name and description, and supplies the current time
+ * and a default remark when those are left blank.
  */
 export const ASSET_VERIFICATION = defineLookup({
   slug: 'asset-verifications',
@@ -812,8 +765,8 @@ export const ASSET_VERIFICATION = defineLookup({
   subtitle: 'Who checked each asset, when, and what they found',
   icon: 'check',
   extraGqlFields: verificationGqlFields,
-  // Name and description typed by the user; the number is issued.
-  baseFields: namedLookupFields('id', false),
+  // Name and description are generated; keep only the hidden edit identifier.
+  baseFields: [{ key: 'id', type: FieldType.input, visible: false }],
   extraFields: [
     { key: 'assetUid', type: FieldType.input, visible: false },
     {
@@ -825,14 +778,6 @@ export const ASSET_VERIFICATION = defineLookup({
       class: 'col-span-full',
     },
     {
-      key: 'verifiedByUid',
-      label: 'Verified By',
-      hint: 'Leave blank if it was you',
-      type: FieldType.select,
-      optionsVariables: { labelKey: 'name', valueKey: 'id', fetchParameter: { query: ALL_PEOPLE } },
-      class: 'col-span-full md:col-span-1',
-    },
-    {
       key: 'verifiedAt',
       label: 'Verified At',
       type: FieldType.dateTime,
@@ -840,7 +785,7 @@ export const ASSET_VERIFICATION = defineLookup({
       class: 'col-span-full md:col-span-1',
     },
     {
-      // The table's remarks column; description is now its own field above.
+      // The verifier's notes; the system creates the table description.
       key: 'remarks',
       label: 'Remarks',
       hint: 'Optional — what was found, especially when it did not pass',
@@ -855,10 +800,7 @@ export const ASSET_VERIFICATION = defineLookup({
     'verifiedBy.name as Verified By',
     { field: 'verifiedAt', header: 'Verified' },
   ],
-  toModel: (data) => ({
-    assetUid: data?.asset?.id,
-    verifiedByUid: data?.verifiedBy?.id,
-  }),
+  toModel: (data) => ({ assetUid: data?.asset?.id }),
 });
 
 /** An asset's verifications, newest first, for the tab on the asset's own page. */
@@ -874,33 +816,9 @@ export const ASSET_VERIFICATIONS_BY_ASSET = gql`
 //  The queries and the mutation that are this module's own. Exported so they can
 //  be checked against the schema alongside the generated ones.
 
-export const ASSET_CATEGORIES_BY_TYPE = gql`
-  query assetCategoriesByType($assetTypeUid: String) {
-    assetCategoriesByType(assetTypeUid: $assetTypeUid) {
-      ${lookupChildGqlFields}
-    }
-  }
-`;
-
-export const ASSET_SUBCATEGORIES_BY_CATEGORY = gql`
-  query assetSubcategoriesByCategory($assetCategoryUid: String) {
-    assetSubcategoriesByCategory(assetCategoryUid: $assetCategoryUid) {
-      ${lookupChildGqlFields}
-    }
-  }
-`;
-
-export const ASSETS_BY_SUBCATEGORY = gql`
-  query assetsBySubcategory($assetSubcategoryUid: String) {
-    assetsBySubcategory(assetSubcategoryUid: $assetSubcategoryUid) {
-      ${lookupChildGqlFields}
-    }
-  }
-`;
-
-export const LAND_REGISTRATIONS_BY_ASSET = gql`
-  query landRegistrationsByAsset($assetUid: String) {
-    landRegistrationsByAsset(assetUid: $assetUid) {
+export const ASSETS_BY_TYPE = gql`
+  query assetsByType($assetTypeUid: String) {
+    assetsByType(assetTypeUid: $assetTypeUid) {
       ${lookupChildGqlFields}
     }
   }
@@ -1254,7 +1172,6 @@ export const ASSET_LOOKUPS: LookupModule[] = [ASSET];
  * these lists, grouped under Records, are for looking across all assets.
  */
 export const ASSET_RECORD_LOOKUPS: LookupModule[] = [
-  LAND_REGISTRATION,
   ASSET_VERIFICATION,
   ACQUISITION,
   DISPOSE,
@@ -1265,7 +1182,5 @@ export const ASSET_RECORD_LOOKUPS: LookupModule[] = [
 /** The taxonomy that classifies them, grouped behind one menu and kept last. */
 export const ASSET_CONFIGURATION_LOOKUPS: LookupModule[] = [
   ASSET_TYPE,
-  ASSET_CATEGORY,
-  ASSET_SUBCATEGORY,
   LAND_USE,
 ];

@@ -34,13 +34,7 @@ import {
   openLookupForm,
 } from '@shared/lookup';
 
-/**
- * The project registry, every table of it.
- *
- * These are all `CoreNamedEntity` in the DBA-owned `remis_core_schema`, sitting on
- * the same five-operation API, so they are declared here as configs and rendered
- * by the shared lookup screens rather than getting four files each.
- */
+/** Project records and the features linked to them. */
 
 /** A plain number, the shape the registry's numeric columns take. */
 const numberField = (key: string, label: string): FieldConfig => ({
@@ -94,53 +88,6 @@ const parentSelect = (key: string, label: string, query: unknown): FieldConfig =
   class: 'col-span-full',
 });
 
-//  The taxonomy that classifies the register.
-
-export const PROJECT_CATEGORY = defineLookup({
-  slug: 'project-categories',
-  entity: 'ProjectCategory',
-  entityPlural: 'ProjectCategories',
-  permission: 'PROJECT_CATEGORY',
-  label: 'Project Category',
-  pluralLabel: 'Project Categories',
-  subtitle: 'Top level of the project taxonomy',
-  icon: 'category',
-  extraContents: (comp, record) => [
-    lookupChildPanel(
-      comp,
-      () => PROJECT_SUBCATEGORY,
-      PROJECT_SUBCATEGORIES_BY_CATEGORY,
-      { categoryUid: record?.id },
-      { presetModel: { projectCategoryUid: record?.id } },
-    ),
-  ],
-});
-
-export const PROJECT_SUBCATEGORY = defineLookup({
-  slug: 'project-subcategories',
-  entity: 'ProjectSubcategory',
-  entityPlural: 'ProjectSubcategories',
-  permission: 'PROJECT_SUBCATEGORY',
-  label: 'Project Subcategory',
-  pluralLabel: 'Project Subcategories',
-  subtitle: 'Divisions of a project category',
-  icon: 'list',
-  extraGqlFields: `
-  projectCategory {
-    ${lookupRefGqlFields}
-  }
-`,
-  extraFields: [parentSelect('projectCategoryUid', 'Project Category', PROJECT_CATEGORY.gql.all)],
-  extraColumns: ['projectCategory.name as Category'],
-  toModel: (data) => ({ projectCategoryUid: data?.projectCategory?.id }),
-  // Projects are added through New Project, which asks for the rest.
-  extraContents: (comp, record) => [
-    lookupChildPanel(comp, () => REGISTRY_PROJECT, REGISTRY_PROJECTS_BY_SUBCATEGORY, {
-      subcategoryUid: record?.id,
-    }),
-  ],
-});
-
 export const COST_TYPE = defineLookup({
   slug: 'cost-types',
   entity: 'CostType',
@@ -158,27 +105,22 @@ export const COST_TYPE = defineLookup({
 
 //  The operational register.
 
-export const REGISTRY_PROJECT = defineLookup({
+export const PROJECT = defineLookup({
   slug: 'projects',
-  entity: 'RegistryProject',
-  entityPlural: 'RegistryProjects',
+  entity: 'Project',
+  entityPlural: 'Projects',
   // The permission set is named after the thing, not the mapped class.
   permission: 'PROJECT',
   label: 'Project',
   pluralLabel: 'Projects',
-  subtitle: 'The central project register',
+  subtitle: 'Projects linked to assets, floors, and units',
   icon: 'suitcase',
-  // No coordinates: the DBA dropped latitude and longitude from `projects`.
   extraGqlFields: `
   startedAt
   endedAt
   days
-  projectSubcategory {
-    ${lookupRefGqlFields}
-  }
 `,
   extraFields: [
-    parentSelect('projectSubcategoryUid', 'Project Subcategory', PROJECT_SUBCATEGORY.gql.all),
     {
       key: 'startedAt',
       label: 'Start Date',
@@ -186,8 +128,7 @@ export const REGISTRY_PROJECT = defineLookup({
       validations: [VALIDATOR_REQUIRED],
     },
     {
-      // Required: v1 of the schema has ended_at NOT NULL, so a running project
-      // still needs a date. v2 relaxes it to mean "still under way".
+      // The current project table requires a planned end date.
       key: 'endedAt',
       label: 'Planned End Date',
       type: FieldType.date,
@@ -195,8 +136,7 @@ export const REGISTRY_PROJECT = defineLookup({
       validations: [VALIDATOR_REQUIRED],
     },
   ],
-  extraColumns: ['projectSubcategory.name as Subcategory', 'days'],
-  toModel: (data) => ({ projectSubcategoryUid: data?.projectSubcategory?.id }),
+  extraColumns: [{ field: 'days', header: 'Planned Duration (days)' }],
   // One way in: New Project replaces the plain Create, and saves the team and
   // the first status with the project.
   listActions: (comp, lookup) => [newProjectBtn(comp, lookup)],
@@ -209,7 +149,7 @@ export const REGISTRY_PROJECT = defineLookup({
    */
   extraContents: (comp, record) => {
     const projectUid = record?.id;
-    const links = recordLinkConfigs('RegistryProject');
+    const links = recordLinkConfigs('Project');
     const linksOf = (entities: string[]) =>
       entityLinkPanels(
         comp,
@@ -224,7 +164,6 @@ export const REGISTRY_PROJECT = defineLookup({
       tabGroup('Places', 'place', [
         projectAssetsPanel(comp, projectUid),
         ...entityLinkPanels(comp, PROJECT_STREET_LINK, projectUid),
-        ...linksOf(['UnitProject']),
       ]),
       tabGroup('Money', 'payments', [
         ...linksOf(['ProjectExpense', 'ProjectBillHeader']),
@@ -384,7 +323,7 @@ export const PROJECT_PERSON = defineLookup({
   }
 `,
   extraFields: [
-    parentSelect('projectUid', 'Project', REGISTRY_PROJECT.gql.all),
+    parentSelect('projectUid', 'Project', PROJECT.gql.all),
     {
       key: 'personUid',
       label: 'Person',
@@ -458,7 +397,7 @@ export const PROJECT_STATUS_CHANGE = defineLookup({
   nameKey: 'status',
   baseFields: [
     { key: 'id', type: FieldType.input, visible: false },
-    parentSelect('projectUid', 'Project', REGISTRY_PROJECT.gql.all),
+    parentSelect('projectUid', 'Project', PROJECT.gql.all),
     {
       key: 'status',
       label: 'Status',
@@ -568,8 +507,8 @@ export const PROJECT_CONNECTION = defineLookup({
   }
 `,
   extraFields: [
-    parentSelect('parentUid', 'Parent Project', REGISTRY_PROJECT.gql.all),
-    parentSelect('childUid', 'Child Project', REGISTRY_PROJECT.gql.all),
+    parentSelect('parentUid', 'Parent Project', PROJECT.gql.all),
+    parentSelect('childUid', 'Child Project', PROJECT.gql.all),
   ],
   extraColumns: ['parent.name as Parent', 'child.name as Child'],
   toModel: (data) => ({ parentUid: data?.parent?.id, childUid: data?.child?.id }),
@@ -633,22 +572,6 @@ export const REGISTRY_MASTER_PLAN = defineLookup({
 
 //  The parent-filtered reads the drill-downs above are built on. Exported so
 //  they are checked against the schema alongside the generated ones.
-
-export const PROJECT_SUBCATEGORIES_BY_CATEGORY = gql`
-  query projectSubcategoriesByCategory($categoryUid: String) {
-    projectSubcategoriesByCategory(categoryUid: $categoryUid) {
-      ${lookupChildGqlFields}
-    }
-  }
-`;
-
-export const REGISTRY_PROJECTS_BY_SUBCATEGORY = gql`
-  query registryProjectsBySubcategory($subcategoryUid: String) {
-    registryProjectsBySubcategory(subcategoryUid: $subcategoryUid) {
-      ${lookupChildGqlFields}
-    }
-  }
-`;
 
 export const COSTS_BY_COST_TYPE = gql`
   query costsByCostType($costTypeUid: String) {
@@ -755,7 +678,7 @@ export const PROGRESS_REPORT = defineLookup({
 });
 
 export const PROJECT_LOOKUPS: LookupModule[] = [
-  REGISTRY_PROJECT,
+  PROJECT,
   COST,
   REGISTRY_MASTER_PLAN,
   PROGRESS_REPORT,
@@ -767,9 +690,5 @@ export const PROJECT_LOOKUPS: LookupModule[] = [
  */
 export const PROJECT_PAGE_ONLY_LOOKUPS: LookupModule[] = [PROJECT_PERSON, PROJECT_CONNECTION];
 
-/** The taxonomy that classifies them, grouped behind one menu and kept last. */
-export const PROJECT_CONFIGURATION_LOOKUPS: LookupModule[] = [
-  PROJECT_CATEGORY,
-  PROJECT_SUBCATEGORY,
-  COST_TYPE,
-];
+/** Project reference data shown under Configurations. */
+export const PROJECT_CONFIGURATION_LOOKUPS: LookupModule[] = [COST_TYPE];
