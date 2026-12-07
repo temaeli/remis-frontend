@@ -12,9 +12,16 @@ import { ContentParameter } from '@shared/components/view-component/view-interfa
 import { responseGqlFields } from '@shared/fetch/graphql.constants';
 import { Lookup, LookupModule } from '@shared/lookup';
 
+const PUBLISH_PROJECT_UNITS = gql`
+  mutation publishProjectUnits($projectUid: String) {
+    publishProjectUnits(projectUid: $projectUid) {
+      ${responseGqlFields('projectUid projectName totalUnits publishedCount alreadyPublishedCount skippedCount')}
+    }
+  }
+`;
 /**
  * What can be done to a project from its own page, with the project already
- * chosen: Add Task, Add Person, Change Status. Also the pieces the New Project
+ * chosen: Publish Units, Add Task, Add Person, Change Status. Also the pieces the New Project
  * form shares with them.
  *
  * The tables stay as the DBA made them, so the page does the joining the user
@@ -180,10 +187,7 @@ const pick = (key: string, label: string, query: unknown, required = true): Fiel
   class: 'col-span-full md:col-span-1',
 });
 
-/**
- * Person and position: one member of the project team. No capacity: the DBA
- * dropped projects_bio_data.subcategories_id, so the position says it.
- */
+/** Person and position: one member of the project team. */
 export const teamMemberFields = (required = true): FieldConfig[] => [
   pick('personUid', 'Person', ALL_BIO_DATA, required),
   pick('positionUid', 'Position', ALL_POSITIONS, required),
@@ -465,6 +469,28 @@ export function projectActions(comp: BaseComponent, _project: LookupModule): Act
       hideFunction: (p?: Lookup) => !p,
       click: (p: Lookup) => openAddPersonForm(comp, p),
       permissions: ['ROLE_CREATE_PROJECT_PERSON'],
+    },
+    {
+      icon: 'campaign',
+      label: 'Publish Units',
+      toolTip: 'Put eligible units on this project on the market for portal applications',
+      permissions: ['ROLE_PUBLISH_UNIT'],
+      hideFunction: (p?: Lookup) => !p,
+      confirmDataMapper: (p?: Lookup) => ({
+        title: 'Publish Project Units',
+        icon: 'publish',
+        confirmText: 'PUBLISH',
+        message: `Publish all eligible units in <b>${p?.name ?? 'this project'}</b>? Published units become visible to portal applicants. Units that are already published or unavailable will be skipped.`,
+      }),
+      click: async (p: Lookup) => {
+        if (!p?.id) return;
+        await comp.fs.fetch({
+          mutation: PUBLISH_PROJECT_UNITS,
+          variables: { projectUid: p.id },
+          notify: true,
+          loadingOn: 'content',
+        });
+      },
     },
     {
       icon: 'flag',

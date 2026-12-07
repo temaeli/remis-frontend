@@ -3221,11 +3221,8 @@ export const DECLARATION = defineLookup({
 });
 
 /**
- * What a person can be put on a piece of work as, under a subcategory
- * (`positions`). Picked when someone is put on an inspection, an assessment, a
- * project or a task; it replaced a fixed list of twelve roles.
- *
- * Not a designation, which is a member of staff's job title on their login.
+ * A position's name and description, selected when adding a person to a project
+ * or task. Not a designation, which is a staff member's job title on their login.
  */
 export const POSITION = defineLookup({
   slug: 'positions',
@@ -3234,16 +3231,15 @@ export const POSITION = defineLookup({
   permission: 'POSITION',
   label: 'Position',
   pluralLabel: 'Positions',
-  subtitle: 'What a person is on an inspection, an assessment, a project or a task as',
+  subtitle: 'Names and descriptions for project and task team positions',
   icon: 'users',
-  extraGqlFields: `
-  subcategory {
-    ${lookupRefGqlFields}
-  }
-`,
-  extraFields: [parentSelect('subcategoryUid', 'Subcategory', () => SUBCATEGORY)],
-  extraColumns: [{ field: 'subcategory', valueFn: (row) => row?.subcategory?.name }],
-  toModel: (data) => ({ subcategoryUid: data?.subcategory?.id }),
+  descriptiveGqlFields: 'name description',
+  baseFields: [
+    { key: 'id', type: FieldType.input, visible: false },
+    nameField(),
+    descriptionField(),
+  ],
+  baseColumns: ['index', 'name', 'description'],
 });
 
 /**

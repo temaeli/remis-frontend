@@ -35,6 +35,7 @@ import { UNIT_LOOKUPS } from './unit-lookups';
  * to none. What remains is the page a record opens on, which the unit's
  * History tab and panels lead to at units/<id>/<slug>/<id>.
  */
+const unitDetailRoutes = () => lookupRoutes([UNIT]).filter((route) => !!route.matcher);
 const recordDetailRoutes = () => lookupRoutes(UNIT_LOOKUPS).filter((route) => !!route.matcher);
 
 /**
@@ -77,39 +78,22 @@ const group = (path: string, name: string, icon: string, lookups: typeof UNIT_OT
 /**
  * The unit module — `modules.unit` on the backend.
  *
- * Opens on the units themselves: everything that happens to a unit —
- * reserving, booking, leasing, inspecting, connecting a service, ending a
- * tenancy — is done from the unit's own page, with the unit already chosen.
- * The unit is still defined under Settings → Project as well.
+ * Operational unit details remain available from each project's Units tab.
+ * This module holds the settings used to manage units.
  */
 export const UNIT_MANAGEMENT_ROUTES: TypedRoutes = [
   {
     path: '',
-    redirectTo: 'units',
+    redirectTo: 'configurations',
     pathMatch: 'full',
   },
 
-  // Units, their current statuses, what is published, and status changes over time.
-  {
-    path: 'dashboard',
-    data: {
-      isMenu: true,
-      name: 'Dashboard',
-      icon: 'dashboard',
-      dashboard: 'units',
-      dashboardTitle: 'Unit Management',
-      dashboardSubtitle: 'Units, where they stand, and what is on the market',
-    },
-    loadComponent: () =>
-      import('@shared/components/module-dashboard/module-dashboard-page').then((m) => m.ModuleDashboardPage),
-  },
-
-  ...lookupRoutes([UNIT]),
+  // Unit records are managed from each project's Units tab; preserve detail routes for operations.
+  ...unitDetailRoutes(),
   ...recordDetailRoutes(),
 
   /**
-   * What a unit is charged, assessed and linked against. Kept last, so the units
-   * lead; the group shows when the user can reach at least one of its lists.
+   * The configuration used by units: rates and terms, assessments, and other settings.
    */
   {
     path: 'configurations',

@@ -128,6 +128,8 @@ export const UNIT = defineLookup({
   area
   netArea
   grossArea
+  latitude
+  longitude
   unitType
   floor {
     ${lookupRefGqlFields}
@@ -153,7 +155,8 @@ export const UNIT = defineLookup({
       UNIT_AREA_DECIMALS,
     ),
     decimalField('grossArea', 'Gross Area', 'Not less than the net area', UNIT_AREA_DECIMALS),
-    // No latitude or longitude: the DBA dropped both from `units`.
+    ...coordinateFields(),
+
     refSelect('floorUid', 'Floor', FLOOR.gql.all),
   ],
   // The overview the summary and the tabs read. Computed per unit on the
@@ -643,9 +646,8 @@ export const RESERVATION_MINUTE = defineLookup({
   extraColumns: ['reservationMinutes as Minutes', 'minimum', 'maximum'],
 });
 
-/** The unit first, then what it is charged and judged against. */
+/** The settings used by units. Unit records themselves are managed under Projects. */
 export const UNIT_SETTING_LOOKUPS: LookupModule[] = [
-  UNIT,
   UNIT_SHARE,
   RENT,
   COMMISSION,

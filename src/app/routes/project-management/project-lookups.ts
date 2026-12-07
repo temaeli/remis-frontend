@@ -3,6 +3,7 @@ import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constan
 import { gql } from '@apollo/client/core';
 
 import { MasterPlanView } from './master-plan-view/master-plan-view';
+import { ProjectUnitsPanel } from './project-units-panel';
 import { projectAssetsPanel } from './project-asset';
 import { projectPrioritiesPanel } from './priorities';
 import {
@@ -143,8 +144,8 @@ export const PROJECT = defineLookup({
   replaceCreate: true,
   extraActions: (comp, lookup) => projectActions(comp, lookup),
   /**
-   * Grouped so the page reads as a handful of questions rather than eleven flat
-   * tabs: what has to be done (Plan), who is on it (People), where it is
+   * Grouped so the page reads as a handful of questions rather than a long set of flat
+   * tabs: what has to be done (Plan), who is on it (People), what it contains (Units), where it is
    * (Places), what it costs (Money), and what has happened to it (History).
    */
   extraContents: (comp, record) => {
@@ -160,9 +161,19 @@ export const PROJECT = defineLookup({
     return [
       tabGroup('Plan', 'assignment', [projectTasksPanel(comp, record, 'tasks')]),
       tabGroup('People', 'users', [projectPeoplePanel(comp, record)]),
+      tabGroup('Units', 'domain', [
+        {
+          type: 'component',
+          name: 'Units',
+          label: 'Units',
+          icon: 'domain',
+          componentType: ProjectUnitsPanel,
+          componentInputs: { projectUid, projectName: record?.name },
+        },
+      ]),
       tabGroup('Pictures', 'image', coreAttachmentPanels(comp, 'project', projectUid)),
       tabGroup('Places', 'place', [
-        projectAssetsPanel(comp, projectUid),
+        projectAssetsPanel(comp, projectUid, false),
         ...entityLinkPanels(comp, PROJECT_STREET_LINK, projectUid),
       ]),
       tabGroup('Money', 'payments', [
@@ -295,8 +306,8 @@ const PROJECT_SP_CODE_LINK: EntityLinkConfig[] = [
  * Not a link panel: `projects_bio_data` carries the whole audit block and a
  * code, name and description of its own, so a person's part in a project is a
  * record to be described rather than a line drawn between two ids. The
- * position (`positions`) says what they are on the project as; the table will
- * not take a row without one. No subcategory: the DBA dropped it (2026-11-04).
+ * position (positions) says what they do on the project; each position has a
+ * name and description. The table will not take a row without one.
  */
 export const PROJECT_PERSON = defineLookup({
   slug: 'project-people',
@@ -312,7 +323,9 @@ export const PROJECT_PERSON = defineLookup({
     ${lookupRefGqlFields}
   }
   position {
-    ${lookupRefGqlFields}
+    id
+    uid: id
+    name
   }
   person {
     id
@@ -361,7 +374,9 @@ export const PROJECT_PEOPLE_BY_PROJECT = gql`
         thirdName
       }
       position {
-        ${lookupRefGqlFields}
+        id
+        uid: id
+        name
       }
     }
   }

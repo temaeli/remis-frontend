@@ -640,8 +640,6 @@ export const WORKFLOW_STEP = defineLookup({
   newStatus
   sequence
   systemTriggered
-  visualX
-  visualY
   actionType
   returnType
   stepType
@@ -727,12 +725,6 @@ export const WORKFLOW_STEP = defineLookup({
       hint: 'Completed by the system, with no user to act',
       type: FieldType.toggle,
     },
-    // Where the node would sit in a designer that does not exist: the diagram
-    // lays steps out on its own. Hidden and sent as 0 (an existing step keeps
-    // its values), instead of a required field nothing reads (SRS gap review
-    // 16.2).
-    { key: 'visualX', label: 'Canvas X', type: FieldType.number, value: 0, visible: false },
-    { key: 'visualY', label: 'Canvas Y', type: FieldType.number, value: 0, visible: false },
   ],
   extraColumns: [
     { field: 'sequence', header: 'Seq' },

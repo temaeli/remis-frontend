@@ -194,20 +194,22 @@ const linkColumns = (side: 'asset' | 'project'): GridKeyColumn[] => [
 ];
 
 /** The assets attached to one project, shown on the project's detail page. */
-export const projectAssetsPanel = (comp: BaseComponent, projectUid?: string): ContentParameter => ({
+export const projectAssetsPanel = (comp: BaseComponent, projectUid?: string, showAttachButton = true): ContentParameter => ({
   type: 'table',
   name: 'Attached Assets',
   label: 'Attached Assets',
   icon: 'suitcase',
   permissions: VIEW_PERMISSIONS,
   keyColumns: linkColumns('asset'),
-  headerButtons: [
-    attachBtn(
-      comp,
-      { projectUid },
-      { key: 'assetUid', label: 'Asset', query: ALL_ASSETS_FOR_LINK },
-    ),
-  ],
+  headerButtons: showAttachButton
+    ? [
+        attachBtn(
+          comp,
+          { projectUid },
+          { key: 'assetUid', label: 'Asset', query: ALL_ASSETS_FOR_LINK },
+        ),
+      ]
+    : [],
   actionButtons: [{ ...MORE_BTN, buttons: [detachBtn(comp, 'asset')] }],
   reloadActions$: [projectAsset$],
   fetchParameter: { query: ASSETS_OF_PROJECT, variables: { projectUid } },

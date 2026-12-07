@@ -33,7 +33,7 @@ const OPTIONS: Record<string, DocumentNode> = {
   tasks: gql`query allTasks { allTasks { ${named} } }`,
   units: gql`query allUnits { allUnits { ${named} } }`,
   subcategories: gql`query allSubcategories { allSubcategories { ${named} } }`,
-  positions: gql`query allPositions { allPositions { ${named} } }`,
+  positions: gql`query allPositions { allPositions { id uid: id name } }`,
   currencies: gql`query allCurrencies { allCurrencies { ${named} } }`,
   fees: gql`query allFees { allFees { ${named} } }`,
 };
