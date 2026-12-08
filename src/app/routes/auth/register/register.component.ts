@@ -59,6 +59,10 @@ interface Strength {
   tone: 'none' | 'weak' | 'fair' | 'good' | 'strong';
 }
 
+type RegistrationMode = 'choose' | 'manual' | 'nida';
+type NidaMethod = 'OTP' | 'QUESTIONS';
+type NidaStep = 'identity' | 'challenge' | 'account' | 'email';
+
 /**
  * Only a password the rule accepts can read Good or Strong: one that misses a
  * rule tops out at Fair, so the bar never shows green for something the form
@@ -82,12 +86,9 @@ const passwordsMatch = (group: AbstractControl): ValidationErrors | null => {
 };
 
 /**
- * Step one of registering yourself: who you are and the password you want.
- * Submitting sends a code to the email and the mobile number given; the account
- * is created on the next screen, once that code is entered.
- *
- * A frosted card, sized to fit one laptop screen, and the password shows how
- * strong it is as it is typed, against the same rule the backend holds it to.
+ * Registration entry point for both NIDA-verified and manual accounts. NIDA
+ * identifiers, challenge answers, passwords and issued tokens stay in memory
+ * while the applicant completes the chosen registration path.
  */
 @Component({
   selector: 'app-register',
@@ -118,6 +119,13 @@ export class RegisterComponent {
   readonly sending = signal(false);
   readonly showPassword = signal(false);
   readonly showConfirm = signal(false);
+  readonly mode = signal<RegistrationMode>('choose');
+  readonly nidaStep = signal<NidaStep>('identity');
+  readonly nidaMethod = signal<NidaMethod>('OTP');
+  readonly nidaBusy = signal(false);
+  readonly nidaVerificationToken = signal<string | null>(null);
+  readonly nidaQuestion = signal<{ rqCode: string; english: string; swahili: string } | null>(null);
+  readonly nidaChallengeMessage = signal('');
 
   readonly form = this.fb.nonNullable.group(
     {
@@ -134,6 +142,27 @@ export class RegisterComponent {
     },
     { validators: passwordsMatch },
   );
+
+  /** NIDA details and challenge answers stay in memory only. */
+  readonly nidaForm = this.fb.nonNullable.group({
+    nin: ['', [Validators.required, Validators.pattern(/^\d{20}$/)]],
+    phone: [COUNTRY_CODE, [Validators.required, Validators.pattern(MOBILE_PATTERN)]],
+    otp: ['', [Validators.required]],
+    answer: ['', [Validators.required]],
+  });
+
+  readonly nidaAccountForm = this.fb.nonNullable.group(
+    {
+      email: ['', [Validators.required, VALIDATOR_PERSON_EMAIL.validator]],
+      password: ['', [Validators.required, Validators.pattern(STRONG_PASSWORD)]],
+      confirmPassword: ['', [Validators.required]],
+    },
+    { validators: passwordsMatch },
+  );
+
+  readonly nidaEmailCodeForm = this.fb.nonNullable.group({
+    code: ['', [Validators.required, Validators.pattern(/^\d{6}$/)]],
+  });
 
   private readonly password = toSignal(this.form.controls.password.valueChanges, {
     initialValue: '',
@@ -167,6 +196,221 @@ export class RegisterComponent {
     const formatted = digits.slice(0, 12);
     box.value = formatted;
     this.form.controls.mobileNumber.setValue(formatted);
+  }
+
+  chooseNida(): void {
+    this.mode.set('nida');
+    this.nidaStep.set('identity');
+  }
+
+  chooseManual(): void {
+    this.mode.set('manual');
+  }
+
+  backToOptions(): void {
+    this.resetNidaFlow();
+    this.mode.set('choose');
+  }
+
+  setNidaMethod(method: NidaMethod): void {
+    this.nidaMethod.set(method);
+    this.nidaChallengeMessage.set('');
+  }
+
+  /** Keeps the NIDA mobile in Tanzania's international format. */
+  formatNidaPhone(event: Event): void {
+    const box = event.target as HTMLInputElement;
+    let digits = box.value.replace(/\D/g, '');
+    if (digits.startsWith('0')) digits = COUNTRY_CODE + digits.slice(1);
+    else if (!digits.startsWith(COUNTRY_CODE))
+      digits = COUNTRY_CODE + digits.replace(/^2?5?5?/, '');
+    const formatted = digits.slice(0, 12);
+    box.value = formatted;
+    this.nidaForm.controls.phone.setValue(formatted);
+  }
+
+  async beginNidaVerification(): Promise<void> {
+    const nin = this.nidaForm.controls.nin;
+    nin.markAsTouched();
+    if (nin.invalid) return;
+
+    const method = this.nidaMethod();
+    const phone = this.nidaForm.controls.phone;
+    if (method === 'OTP') {
+      phone.markAsTouched();
+      if (phone.invalid) return;
+    }
+
+    this.nidaBusy.set(true);
+    const request =
+      method === 'OTP'
+        ? { nin: nin.value.trim(), otpRequest: true, phone: phone.value.trim() }
+        : { nin: nin.value.trim(), otpRequest: false };
+    const response = await this.registration.verifyNin(request);
+    this.nidaBusy.set(false);
+    this.handleNidaVerification(response, true);
+  }
+
+  async submitNidaChallenge(): Promise<void> {
+    const nin = this.nidaForm.controls.nin.value.trim();
+    let response: import('./registration.service').NidaRegistrationResponse;
+    if (this.nidaMethod() === 'OTP') {
+      const otp = this.nidaForm.controls.otp;
+      otp.markAsTouched();
+      if (otp.invalid) return;
+      this.nidaBusy.set(true);
+      response = await this.registration.verifyNin({
+        nin,
+        otpRequest: true,
+        otp: otp.value.trim(),
+      });
+    } else {
+      const answer = this.nidaForm.controls.answer;
+      answer.markAsTouched();
+      if (answer.invalid) return;
+      const question = this.nidaQuestion();
+      if (!question) {
+        this.notify.error('Restart NIDA verification and try again.');
+        return;
+      }
+      this.nidaBusy.set(true);
+      response = await this.registration.verifyNin({
+        nin,
+        rqCode: question.rqCode,
+        qnAnsw: answer.value.trim(),
+      });
+    }
+    this.nidaBusy.set(false);
+    this.handleNidaVerification(response, false);
+  }
+
+  private handleNidaVerification(
+    response: import('./registration.service').NidaRegistrationResponse,
+    initial: boolean,
+  ): void {
+    const message = response.message || 'NIDA verification could not be completed.';
+    if (response.verificationToken) {
+      this.nidaVerificationToken.set(response.verificationToken);
+      this.nidaQuestion.set(null);
+      this.nidaChallengeMessage.set('');
+      this.nidaStep.set('account');
+      this.notify.success(message);
+      return;
+    }
+
+    if (this.nidaMethod() === 'OTP' && initial && response.otpSent) {
+      this.nidaStep.set('challenge');
+      this.nidaChallengeMessage.set(message);
+      this.notify.success(message);
+      return;
+    }
+
+    if (this.nidaMethod() === 'QUESTIONS' && response.rqCode) {
+      this.nidaQuestion.set({
+        rqCode: response.rqCode,
+        english: response.qnEn || '',
+        swahili: response.qnSw || '',
+      });
+      this.nidaForm.controls.answer.setValue('');
+      this.nidaStep.set('challenge');
+      this.nidaChallengeMessage.set(message);
+      return;
+    }
+
+    this.nidaChallengeMessage.set(message);
+    this.notify.error(message);
+  }
+
+  async requestNidaEmailCode(): Promise<void> {
+    if (this.nidaAccountForm.invalid) {
+      this.nidaAccountForm.markAllAsTouched();
+      return;
+    }
+    const verificationToken = this.nidaVerificationToken();
+    if (!verificationToken) {
+      this.notify.error('NIDA verification has expired. Start again.');
+      this.nidaStep.set('identity');
+      return;
+    }
+
+    const { email, password } = this.nidaAccountForm.getRawValue();
+    this.nidaBusy.set(true);
+    const response = await this.registration.requestNidaEmailCode({
+      email: email.trim(),
+      password,
+      verificationToken,
+    });
+    this.nidaBusy.set(false);
+
+    if (response.code !== 200) {
+      this.notify.error(response.message || 'Could not send the verification code.');
+      return;
+    }
+    this.nidaStep.set('email');
+    this.notify.success(response.message || 'Verification code sent. Check your email and NIDA phone.');
+  }
+
+  async createNidaAccount(): Promise<void> {
+    const code = this.nidaEmailCodeForm.controls.code;
+    code.markAsTouched();
+    if (code.invalid) return;
+
+    const verificationToken = this.nidaVerificationToken();
+    if (!verificationToken) {
+      this.notify.error('NIDA verification has expired. Start again.');
+      this.nidaStep.set('identity');
+      return;
+    }
+
+    const { email, password } = this.nidaAccountForm.getRawValue();
+    this.nidaBusy.set(true);
+    const emailVerification = await this.registration.verifyNidaEmailCode(email.trim(), code.value.trim());
+    if (emailVerification.code !== 200 || !emailVerification.registrationToken) {
+      this.nidaBusy.set(false);
+      this.notify.error(emailVerification.message || 'The email verification code is not valid.');
+      return;
+    }
+
+    const created = await this.registration.createNidaAccount({
+      email: email.trim(),
+      password,
+      verificationToken,
+      registrationToken: emailVerification.registrationToken,
+    });
+    this.nidaBusy.set(false);
+    if (created.code !== 200) {
+      this.notify.error(created.message || 'Could not create the account.');
+      return;
+    }
+
+    const message = created.message || 'Your NIDA-verified account has been created. You can sign in.';
+    this.resetNidaFlow();
+    this.mode.set('choose');
+    this.notify.success(message);
+    void this.router.navigate(['/auth', 'login']);
+  }
+
+  restartNidaVerification(): void {
+    this.nidaVerificationToken.set(null);
+    this.nidaQuestion.set(null);
+    this.nidaChallengeMessage.set('');
+    this.nidaForm.controls.otp.setValue('');
+    this.nidaForm.controls.answer.setValue('');
+    this.nidaAccountForm.reset({ email: '', password: '', confirmPassword: '' });
+    this.nidaEmailCodeForm.reset({ code: '' });
+    this.nidaStep.set('identity');
+  }
+
+  private resetNidaFlow(): void {
+    this.nidaForm.reset({ nin: '', phone: COUNTRY_CODE, otp: '', answer: '' });
+    this.nidaAccountForm.reset({ email: '', password: '', confirmPassword: '' });
+    this.nidaEmailCodeForm.reset({ code: '' });
+    this.nidaStep.set('identity');
+    this.nidaMethod.set('OTP');
+    this.nidaBusy.set(false);
+    this.nidaVerificationToken.set(null);
+    this.nidaQuestion.set(null);
+    this.nidaChallengeMessage.set('');
   }
 
   async submit(): Promise<void> {

@@ -20,10 +20,207 @@
     <header class="sheet-head">
       <p class="sheet-kicker">REMIS &middot; Watumishi Housing Investments</p>
       <h1 id="register-title">Create your account</h1>
-      <p class="sheet-lead">We will send a 6-digit code to your email and phone to confirm them.</p>
+      <p class="sheet-lead">
+        @if (mode() === 'choose') {
+          Choose NIDA verification or manual registration.
+        } @else if (mode() === 'manual') {
+          We will send a 6-digit code to your email and phone to confirm them.
+        } @else if (nidaStep() === 'identity') {
+          Verify your NIN with NIDA before setting up your REMIS account.
+        } @else if (nidaStep() === 'challenge') {
+          Complete the verification step selected for your NIN.
+        } @else if (nidaStep() === 'account') {
+          Set your sign-in email and password after NIDA verification.
+        } @else {
+          Confirm your email to finish creating your account.
+        }
+      </p>
     </header>
 
-    <form class="sheet-body" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    @if (mode() === 'choose') {
+      <div class="register-options" aria-label="Registration methods">
+        <button class="register-option" type="button" (click)="chooseNida()">
+          <mat-icon aria-hidden="true">verified_user</mat-icon>
+          <span>
+            <strong>Register with NIN</strong>
+            <small>Verify your identity using a NIDA one-time password or security questions.</small>
+          </span>
+        </button>
+
+        <button class="register-option" type="button" (click)="chooseManual()">
+          <mat-icon aria-hidden="true">edit_note</mat-icon>
+          <span>
+            <strong>Manual registration</strong>
+            <small>For testing and training when NIDA test NINs are not available.</small>
+          </span>
+        </button>
+      </div>
+    } @else if (mode() === 'nida') {
+      <button class="mode-back" type="button" (click)="backToOptions()">← Choose another option</button>
+
+      @if (nidaStep() === 'identity') {
+        <form class="sheet-body" [formGroup]="nidaForm" (ngSubmit)="beginNidaVerification()" novalidate>
+          <fieldset class="group">
+            <legend class="group-title">
+              <mat-icon aria-hidden="true">badge</mat-icon>
+              Verify with NIDA
+            </legend>
+            <div class="grid grid-2">
+              <mat-form-field appearance="outline">
+                <mat-label>National Identification Number (NIN)</mat-label>
+                <input matInput type="text" inputmode="numeric" maxlength="20" formControlName="nin" autocomplete="off" />
+                <mat-hint>Enter the 20-digit NIN exactly as issued.</mat-hint>
+                <mat-error>Enter a valid 20-digit NIN</mat-error>
+              </mat-form-field>
+            </div>
+          </fieldset>
+
+          <fieldset class="group">
+            <legend class="group-title">
+              <mat-icon aria-hidden="true">fact_check</mat-icon>
+              Choose a NIDA verification method
+            </legend>
+            <div class="nida-methods">
+              <label class="nida-method">
+                <input type="radio" name="nidaMethod" [checked]="nidaMethod() === 'OTP'" (change)="setNidaMethod('OTP')" />
+                <span><strong>One-time password</strong><small>Ask NIDA to send a code to your registered phone.</small></span>
+              </label>
+              <label class="nida-method">
+                <input type="radio" name="nidaMethod" [checked]="nidaMethod() === 'QUESTIONS'" (change)="setNidaMethod('QUESTIONS')" />
+                <span><strong>Questions and answers</strong><small>Answer the security questions returned by NIDA.</small></span>
+              </label>
+            </div>
+
+            @if (nidaMethod() === 'OTP') {
+              <div class="grid grid-2 group-row">
+                <mat-form-field appearance="outline">
+                  <mat-label>Phone registered with NIDA</mat-label>
+                  <mat-icon matPrefix aria-hidden="true">smartphone</mat-icon>
+                  <input matInput type="tel" inputmode="numeric" maxlength="12" formControlName="phone" (input)="formatNidaPhone($event)" autocomplete="tel" />
+                  <mat-hint>Use the Tanzanian number linked to your NIDA record.</mat-hint>
+                  <mat-error>Enter a valid number starting with 255</mat-error>
+                </mat-form-field>
+              </div>
+            }
+          </fieldset>
+
+          <button class="submit-button" type="submit" [disabled]="nidaBusy()">
+            @if (nidaBusy()) {
+              Contacting NIDA…
+            } @else if (nidaMethod() === 'OTP') {
+              Send NIDA code
+            } @else {
+              Continue to NIDA questions
+            }
+          </button>
+        </form>
+      } @else if (nidaStep() === 'challenge') {
+        <form class="sheet-body" [formGroup]="nidaForm" (ngSubmit)="submitNidaChallenge()" novalidate>
+          <fieldset class="group">
+            <legend class="group-title">
+              <mat-icon aria-hidden="true">{{ nidaMethod() === 'OTP' ? 'sms' : 'quiz' }}</mat-icon>
+              @if (nidaMethod() === 'OTP') {
+                Enter the NIDA code
+              } @else {
+                Answer the NIDA security question
+              }
+            </legend>
+
+            @if (nidaChallengeMessage()) {
+              <p class="nida-notice" aria-live="polite">{{ nidaChallengeMessage() }}</p>
+            }
+
+            @if (nidaMethod() === 'OTP') {
+              <mat-form-field appearance="outline">
+                <mat-label>NIDA one-time password</mat-label>
+                <input matInput type="text" inputmode="numeric" autocomplete="one-time-code" formControlName="otp" />
+                <mat-error>Enter the code sent by NIDA</mat-error>
+              </mat-form-field>
+            } @else if (nidaQuestion(); as question) {
+              @if (question.english) {
+                <p class="nida-question"><strong>English:</strong> {{ question.english }}</p>
+              }
+              @if (question.swahili) {
+                <p class="nida-question"><strong>Kiswahili:</strong> {{ question.swahili }}</p>
+              }
+              <mat-form-field appearance="outline">
+                <mat-label>Your answer</mat-label>
+                <input matInput type="text" formControlName="answer" autocomplete="off" />
+                <mat-error>Enter your answer</mat-error>
+              </mat-form-field>
+            }
+
+            <div class="challenge-actions">
+              @if (nidaMethod() === 'OTP') {
+                <button class="mode-back" type="button" (click)="beginNidaVerification()" [disabled]="nidaBusy()">Send a new NIDA code</button>
+              }
+              <button class="mode-back" type="button" (click)="restartNidaVerification()">Change NIN or method</button>
+              <button class="submit-button" type="submit" [disabled]="nidaBusy()">
+                {{ nidaBusy() ? 'Verifying…' : 'Verify with NIDA' }}
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      } @else if (nidaStep() === 'account') {
+        <form class="sheet-body" [formGroup]="nidaAccountForm" (ngSubmit)="requestNidaEmailCode()" novalidate>
+          <p class="nida-notice">NIDA verification succeeded. REMIS will use the verified NIDA identity details to create your profile; you do not need to enter them again.</p>
+          <fieldset class="group">
+            <legend class="group-title">
+              <mat-icon aria-hidden="true">lock_outline</mat-icon>
+              Set up your REMIS account
+            </legend>
+            <div class="grid grid-2">
+              <mat-form-field appearance="outline">
+                <mat-label>Email address</mat-label>
+                <input matInput type="email" formControlName="email" autocomplete="email" />
+                <mat-error>Enter a valid email address</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Password</mat-label>
+                <input matInput type="password" formControlName="password" autocomplete="new-password" />
+                <mat-hint>At least 8 characters, uppercase, lowercase, a number and one of @$!%*?&amp;.</mat-hint>
+                <mat-error>Use the password rules shown above</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Confirm password</mat-label>
+                <input matInput type="password" formControlName="confirmPassword" autocomplete="new-password" />
+                <mat-error>Confirm your password</mat-error>
+              </mat-form-field>
+            </div>
+            @if (nidaAccountForm.hasError('mismatch') && nidaAccountForm.controls.confirmPassword.touched) {
+              <p class="rules-warning" role="alert">Passwords do not match.</p>
+            }
+          </fieldset>
+
+          <div class="challenge-actions">
+            <button class="mode-back" type="button" (click)="restartNidaVerification()">Start NIDA verification again</button>
+            <button class="submit-button" type="submit" [disabled]="nidaBusy()">
+              {{ nidaBusy() ? 'Sending code…' : 'Send REMIS verification code' }}
+            </button>
+          </div>
+        </form>
+      } @else {
+        <form class="sheet-body" [formGroup]="nidaEmailCodeForm" (ngSubmit)="createNidaAccount()" novalidate>
+          <p class="nida-notice">
+            We sent a 6-digit REMIS verification code to your email and the phone number on your NIDA record.
+            Enter the code to create your account.
+          </p>
+          <mat-form-field appearance="outline">
+            <mat-label>REMIS verification code</mat-label>
+            <input matInput type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" formControlName="code" />
+            <mat-error>Enter the 6-digit verification code</mat-error>
+          </mat-form-field>
+          <div class="challenge-actions">
+            <button class="mode-back" type="button" (click)="requestNidaEmailCode()" [disabled]="nidaBusy()">Send code again</button>
+            <button class="submit-button" type="submit" [disabled]="nidaBusy()">
+              {{ nidaBusy() ? 'Verifying…' : 'Verify code and create account' }}
+            </button>
+          </div>
+        </form>
+      }
+    } @else {
+      <button class="mode-back" type="button" (click)="backToOptions()">← Choose another option</button>
+      <form class="sheet-body" [formGroup]="form" (ngSubmit)="submit()" novalidate>
       <!-- ── Who you are and how we reach you ── -->
       <fieldset class="group">
         <legend class="group-title">
@@ -210,7 +407,8 @@
           Send verification code
         }
       </button>
-    </form>
+      </form>
+    }
 
     <nav class="sheet-links" aria-label="Account links">
       <span>Already have an account?</span>
