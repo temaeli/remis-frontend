@@ -7,6 +7,21 @@ import { DashboardBreakdown, DashboardSeries, DashboardTile, ModuleDashboard } f
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+type Tone = 'good' | 'warn' | 'bad';
+
+const TONE_LABELS: Record<Tone, string> = {
+  good: 'on track',
+  warn: 'needs attention',
+  bad: 'problem',
+};
+
+/** Tile tone glyphs, so the tone reads by shape and not by colour alone. */
+const TONE_ICONS: Record<Tone, string> = {
+  good: 'M5 12.5l4.5 4.5L19 7.5',
+  warn: 'M12 6v7M12 18h.01',
+  bad: 'M7 7l10 10M17 7L7 17',
+};
+
 /**
  * One module's dashboard: the counts its backend dashboard query returns, laid
  * out as headline tiles, a bar per breakdown (largest first, with its share)
@@ -19,77 +34,138 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
   selector: 'app-module-dashboard',
   imports: [DatePipe, DecimalPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './module-dashboard.scss',
   template: `
-    <div class="flex flex-col gap-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <p class="m-0 text-xs text-gray-500" aria-live="polite">
+    <div class="dash">
+      <div class="dash-toolbar">
+        <p class="dash-stamp" aria-live="polite">
           @if (loading()) {
             Loading the figures…
           } @else if (data()?.generatedAt) {
+            <span class="dash-stamp-dot" aria-hidden="true"></span>
             Figures as of {{ data()!.generatedAt | date: 'medium' }}
           }
         </p>
         <button
           type="button"
-          class="rounded-md border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          class="dash-refresh"
           [disabled]="loading()"
           (click)="load()"
         >
+          <svg
+            class="dash-refresh-icon"
+            [class.is-spinning]="loading()"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <path d="M21 3v6h-6" />
+          </svg>
           Refresh
         </button>
       </div>
 
       @if (failed()) {
-        <p class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
-          The figures could not be loaded. You may not have permission to see this dashboard, or the server is
-          unreachable.
+        <p class="dash-alert" role="alert">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7.5v5" />
+            <path d="M12 16.5h.01" />
+          </svg>
+          <span>
+            The figures could not be loaded. You may not have permission to see this dashboard, or
+            the server is unreachable.
+          </span>
         </p>
       }
 
       <!-- Headline tiles -->
-      <section aria-label="Headline figures" class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+      <section aria-label="Headline figures" class="dash-tiles">
         @if (loading() && !data()) {
           @for (i of placeholders; track i) {
-            <div class="h-24 animate-pulse rounded-lg bg-gray-100"></div>
+            <div class="dash-skeleton" aria-hidden="true"></div>
           }
         }
         @for (tile of data()?.tiles ?? []; track tile.key) {
-          <div class="rounded-lg border border-gray-200 bg-white p-4" [class]="accent(tile)">
-            <div class="text-xs font-semibold uppercase tracking-wider text-gray-500">{{ tile.label }}</div>
-            <div class="mt-1 text-2xl font-bold text-gray-900">
+          <div class="dash-tile" [attr.data-tone]="tone(tile)">
+            <div class="dash-tile-head">
+              <span class="dash-tile-label">{{ tile.label }}</span>
+              @if (tone(tile); as t) {
+                <span class="dash-tone-badge" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    focusable="false"
+                  >
+                    <path [attr.d]="toneIcon(t)" />
+                  </svg>
+                </span>
+                <span class="sr-only">({{ toneLabel(t) }})</span>
+              }
+            </div>
+            <div class="dash-tile-value">
               {{ tile.value === null || tile.value === undefined ? '—' : (tile.value | number: '1.0-2') }}
               @if (tile.unit) {
-                <span class="text-sm font-semibold text-gray-500">{{ tile.unit }}</span>
+                <span class="dash-tile-unit">{{ tile.unit }}</span>
               }
             </div>
             @if (tile.hint) {
-              <div class="mt-0.5 text-xs text-gray-500">{{ tile.hint }}</div>
+              <div class="dash-tile-hint">{{ tile.hint }}</div>
             }
           </div>
         }
       </section>
 
-      <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div class="dash-panels">
         <!-- Trends -->
         @for (series of data()?.trends ?? []; track series.key) {
-          <section class="rounded-lg border border-gray-200 bg-white p-4" [attr.aria-labelledby]="'trend-' + series.key">
-            <h2 [id]="'trend-' + series.key" class="m-0 mb-3 text-sm font-semibold text-gray-900">{{ series.title }}</h2>
+          <section class="dash-panel" [attr.aria-labelledby]="'trend-' + series.key">
+            <header class="dash-panel-head">
+              <h2 [id]="'trend-' + series.key" class="dash-panel-title">{{ series.title }}</h2>
+            </header>
             @if (!total(series)) {
-              <p class="m-0 text-sm text-gray-500">Nothing in these months.</p>
-            }
-            <div class="flex h-40 items-end gap-2" aria-hidden="true">
-              @for (point of series.points; track point.period) {
-                <div class="flex h-full flex-1 flex-col items-center justify-end gap-1" [title]="month(point.period) + ': ' + point.count">
-                  <span class="text-xs font-semibold text-gray-700">{{ point.count | number }}</span>
-                  <div
-                    class="w-full max-w-12 rounded-t bg-primary"
-                    [style.height.%]="height(series, point.count)"
-                    [style.min-height.px]="point.count ? 2 : 0"
-                  ></div>
-                  <span class="text-[11px] text-gray-500">{{ month(point.period) }}</span>
+              <p class="dash-empty">Nothing in these months.</p>
+            } @else {
+              <div class="dash-chart" aria-hidden="true">
+                <div class="dash-plot">
+                  @for (point of series.points; track point.period) {
+                    <div class="dash-col" [title]="month(point.period, true) + ': ' + point.count">
+                      <div
+                        class="dash-bar"
+                        [class.is-zero]="!point.count"
+                        [style.height.%]="height(series, point.count)"
+                      >
+                        <span class="dash-bar-value">{{ point.count | number }}</span>
+                      </div>
+                    </div>
+                  }
                 </div>
-              }
-            </div>
+                <div class="dash-axis">
+                  @for (point of series.points; track point.period) {
+                    <span class="dash-axis-label">{{ month(point.period) }}</span>
+                  }
+                </div>
+              </div>
+            }
             <table class="sr-only">
               <caption>{{ series.title }}, by month</caption>
               <thead><tr><th scope="col">Month</th><th scope="col">Count</th></tr></thead>
@@ -104,29 +180,31 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
         <!-- Breakdowns -->
         @for (breakdown of data()?.breakdowns ?? []; track breakdown.key) {
-          <section class="rounded-lg border border-gray-200 bg-white p-4" [attr.aria-labelledby]="'breakdown-' + breakdown.key">
-            <h2 [id]="'breakdown-' + breakdown.key" class="m-0 text-sm font-semibold text-gray-900">{{ breakdown.title }}</h2>
-            @if (breakdown.note) {
-              <p class="m-0 mt-0.5 text-xs text-gray-500">{{ breakdown.note }}</p>
-            }
+          <section class="dash-panel" [attr.aria-labelledby]="'breakdown-' + breakdown.key">
+            <header class="dash-panel-head">
+              <h2 [id]="'breakdown-' + breakdown.key" class="dash-panel-title">{{ breakdown.title }}</h2>
+              @if (breakdown.note) {
+                <p class="dash-panel-note">{{ breakdown.note }}</p>
+              }
+            </header>
             @if (!sorted(breakdown).length) {
-              <p class="m-0 mt-3 text-sm text-gray-500">No records yet.</p>
+              <p class="dash-empty">No records yet.</p>
             } @else {
-              <table class="mt-3 w-full text-sm">
+              <table class="dash-breakdown">
                 <caption class="sr-only">{{ breakdown.title }}</caption>
                 <thead class="sr-only"><tr><th scope="col">Item</th><th scope="col">Count</th><th scope="col">Share</th></tr></thead>
                 <tbody>
                   @for (slice of sorted(breakdown); track slice.key) {
                     <tr>
-                      <th scope="row" class="w-2/5 py-1 pr-3 text-left font-normal text-gray-700">{{ label(slice.label) }}</th>
-                      <td class="py-1 pr-3">
-                        <div class="h-2.5 w-full rounded-full bg-gray-100" aria-hidden="true">
-                          <div class="h-2.5 rounded-full bg-primary" [style.width.%]="share(breakdown, slice.count, true)"></div>
+                      <th scope="row" class="dash-bd-label">{{ label(slice.label) }}</th>
+                      <td class="dash-bd-meter">
+                        <div class="dash-meter" aria-hidden="true">
+                          <div class="dash-meter-fill" [style.width.%]="share(breakdown, slice.count, true)"></div>
                         </div>
                       </td>
-                      <td class="w-24 py-1 text-right whitespace-nowrap text-gray-900">
-                        <span class="font-semibold">{{ slice.count | number }}</span>
-                        <span class="ml-1 text-xs text-gray-500">{{ share(breakdown, slice.count) | number: '1.0-0' }}%</span>
+                      <td class="dash-bd-figures">
+                        <span class="dash-bd-count">{{ slice.count | number }}</span>
+                        <span class="dash-bd-share">{{ share(breakdown, slice.count) | number: '1.0-0' }}%</span>
                       </td>
                     </tr>
                   }
@@ -210,9 +288,10 @@ export class ModuleDashboardView {
     return series.points.reduce((sum, p) => sum + p.count, 0);
   }
 
+  /** A column's height as a share of the series' largest month. */
   height(series: DashboardSeries, count: number): number {
     const max = Math.max(0, ...series.points.map((p) => p.count));
-    return max ? (count / max) * 85 : 0;
+    return max ? (count / max) * 100 : 0;
   }
 
   month(period: string, long = false): string {
@@ -221,16 +300,16 @@ export class ModuleDashboardView {
     return long ? `${name} ${year}` : name;
   }
 
-  accent(tile: DashboardTile): string {
-    switch (tile.tone) {
-      case 'good':
-        return 'border-l-4 !border-l-green-500';
-      case 'warn':
-        return 'border-l-4 !border-l-amber-500';
-      case 'bad':
-        return 'border-l-4 !border-l-red-500';
-      default:
-        return '';
-    }
+  /** The tile's accent, or null for a neutral tile. */
+  tone(tile: DashboardTile): Tone | null {
+    return tile.tone === 'good' || tile.tone === 'warn' || tile.tone === 'bad' ? tile.tone : null;
+  }
+
+  toneLabel(tone: Tone): string {
+    return TONE_LABELS[tone];
+  }
+
+  toneIcon(tone: Tone): string {
+    return TONE_ICONS[tone];
   }
 }

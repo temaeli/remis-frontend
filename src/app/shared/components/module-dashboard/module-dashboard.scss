@@ -1,0 +1,494 @@
+// Module dashboard — follows the REMIS "certificate" design language
+// (see staff-landing.scss): paper surfaces, hairline borders, mono eyebrows,
+// Fraunces headings. Every colour comes from a theme token so the light and
+// dark themes need no per-class overrides.
+
+:host {
+  // Surfaces and text
+  --dash-surface: var(--color-white);
+  --dash-line: var(--color-line);
+  --dash-ink: var(--color-ink);
+  --dash-ink-soft: var(--color-ink-soft);
+  --dash-track: color-mix(in srgb, var(--color-ink) 8%, transparent);
+  --dash-grid: color-mix(in srgb, var(--color-ink) 7%, transparent);
+
+  // Data marks
+  --dash-bar: var(--color-primary);
+  --dash-bar-hover: var(--color-secondary);
+  --dash-focus: var(--color-primary);
+
+  // Tile tones (each at least 3:1 against the surface)
+  --dash-good: var(--color-accent-green);
+  --dash-warn: #b45309;
+  --dash-bad: var(--color-accent-seal);
+  --dash-radius: var(--border-radius-small, 8px);
+  --dash-shadow: 0 1px 2px rgba(15, 36, 56, 0.05), 0 8px 24px -18px rgba(15, 36, 56, 0.35);
+
+  display: block;
+}
+
+:host-context(.dark) {
+  --dash-bar: var(--color-primary-300);
+  --dash-focus: var(--color-primary-300);
+  --dash-good: var(--color-accent-green-bright);
+  --dash-warn: #fbbf24;
+  --dash-bad: #f87171;
+  --dash-shadow: none;
+}
+
+.dash {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+// ---- Toolbar ---------------------------------------------------------------
+.dash-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dash-stamp {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 1rem;
+  margin: 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--dash-ink-soft);
+  letter-spacing: 0.06em;
+}
+
+.dash-stamp-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background: var(--dash-good);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dash-good) 20%, transparent);
+}
+
+.dash-refresh {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.4rem 0.85rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--dash-ink);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  background: var(--dash-surface);
+  border: 1px solid var(--dash-line);
+  border-radius: var(--button-radius, 0);
+  transition:
+    color 0.2s var(--ease-out),
+    border-color 0.2s var(--ease-out),
+    background 0.2s var(--ease-out);
+
+  &:hover:not(:disabled) {
+    color: var(--dash-focus);
+    border-color: var(--dash-focus);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dash-focus);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: progress;
+    opacity: 0.6;
+  }
+}
+
+.dash-refresh-icon {
+  width: 14px;
+  height: 14px;
+
+  &.is-spinning {
+    animation: dash-spin 0.9s linear infinite;
+  }
+}
+
+// ---- Error -----------------------------------------------------------------
+.dash-alert {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.875rem 1rem;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--dash-ink);
+  background: color-mix(in srgb, var(--dash-bad) 8%, var(--dash-surface));
+  border: 1px solid color-mix(in srgb, var(--dash-bad) 35%, transparent);
+  border-left: 3px solid var(--dash-bad);
+  border-radius: var(--dash-radius);
+
+  svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    color: var(--dash-bad);
+  }
+}
+
+// ---- Headline tiles --------------------------------------------------------
+.dash-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr));
+  gap: 0.75rem;
+}
+
+.dash-tile {
+  --tone: transparent;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-height: 6.5rem;
+  padding: 1rem 1.125rem;
+  overflow: hidden;
+  background: var(--dash-surface);
+  border: 1px solid var(--dash-line);
+  border-radius: var(--dash-radius);
+  box-shadow: var(--dash-shadow);
+
+  // Tone stripe along the top edge
+  &::before {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 3px;
+    content: '';
+    background: var(--tone);
+  }
+
+  &[data-tone='good'] {
+    --tone: var(--dash-good);
+  }
+
+  &[data-tone='warn'] {
+    --tone: var(--dash-warn);
+  }
+
+  &[data-tone='bad'] {
+    --tone: var(--dash-bad);
+  }
+}
+
+.dash-tile-head {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.dash-tile-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--dash-ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+// Tone is shown by shape as well as colour (WCAG 1.4.1)
+.dash-tone-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  border-radius: 50%;
+
+  svg {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+.dash-tile-value {
+  display: flex;
+  gap: 0.375rem;
+  align-items: baseline;
+  margin-top: auto;
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  color: var(--dash-ink);
+  letter-spacing: -0.02em;
+}
+
+.dash-tile-unit {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--dash-ink-soft);
+  letter-spacing: 0;
+}
+
+.dash-tile-hint {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--dash-ink-soft);
+}
+
+// Loading placeholder
+.dash-skeleton {
+  min-height: 6.5rem;
+  background: linear-gradient(
+      100deg,
+      transparent 20%,
+      color-mix(in srgb, var(--color-ink) 6%, transparent) 50%,
+      transparent 80%
+    )
+    var(--dash-surface);
+  background-size: 200% 100%;
+  border: 1px solid var(--dash-line);
+  border-radius: var(--dash-radius);
+  animation: dash-shimmer 1.4s ease-in-out infinite;
+}
+
+// ---- Panels ----------------------------------------------------------------
+.dash-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.dash-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1.125rem 1.25rem 1.25rem;
+  background: var(--dash-surface);
+  border: 1px solid var(--dash-line);
+  border-radius: var(--dash-radius);
+  box-shadow: var(--dash-shadow);
+}
+
+.dash-panel-head {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--dash-line);
+}
+
+.dash-panel-title {
+  margin: 0;
+  font-family: Fraunces, serif;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--dash-ink);
+  letter-spacing: -0.01em;
+}
+
+.dash-panel-note {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--dash-ink-soft);
+}
+
+.dash-empty {
+  padding: 1.5rem 0;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--dash-ink-soft);
+  text-align: center;
+}
+
+// ---- Monthly column chart ----------------------------------------------------
+.dash-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+// Top padding leaves room for the value above the tallest column; the column
+// heights are percentages of the content box beneath it.
+.dash-plot {
+  display: flex;
+  gap: 0.375rem;
+  align-items: stretch;
+  height: 10rem;
+  padding-top: 1.25rem;
+  background-image: linear-gradient(to top, var(--dash-grid) 1px, transparent 1px);
+  background-clip: content-box;
+  background-origin: content-box;
+  background-size: 100% 25%;
+  border-bottom: 1px solid var(--dash-line);
+}
+
+.dash-col {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+
+  &:hover .dash-bar {
+    background: var(--dash-bar-hover);
+  }
+
+  &:hover .dash-bar-value {
+    color: var(--dash-ink);
+  }
+}
+
+.dash-bar {
+  position: relative;
+  width: 100%;
+  max-width: 2.5rem;
+  min-height: 2px;
+  background: var(--dash-bar);
+  border-radius: 3px 3px 0 0;
+  transition:
+    height 0.5s var(--ease-out),
+    background 0.2s var(--ease-out);
+
+  &.is-zero {
+    min-height: 0;
+  }
+}
+
+.dash-bar-value {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  padding-bottom: 0.25rem;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--dash-ink-soft);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  transition: color 0.2s var(--ease-out);
+}
+
+.dash-axis {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.dash-axis-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  color: var(--dash-ink-soft);
+  text-align: center;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+// ---- Breakdown table ---------------------------------------------------------
+.dash-breakdown {
+  width: 100%;
+  font-size: 0.8125rem;
+  border-collapse: collapse;
+
+  tr + tr > * {
+    border-top: 1px dashed var(--dash-grid);
+  }
+
+  th,
+  td {
+    padding-block: 0.45rem;
+    vertical-align: middle;
+  }
+}
+
+.dash-bd-label {
+  width: 38%;
+  padding-right: 0.75rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--dash-ink);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.dash-bd-meter {
+  padding-right: 0.75rem;
+}
+
+.dash-meter {
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  background: var(--dash-track);
+  border-radius: 999px;
+}
+
+.dash-meter-fill {
+  height: 100%;
+  background: var(--dash-bar);
+  border-radius: inherit;
+  transition: width 0.5s var(--ease-out);
+}
+
+.dash-bd-figures {
+  width: 1%;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.dash-bd-count {
+  font-weight: 600;
+  color: var(--dash-ink);
+}
+
+.dash-bd-share {
+  display: inline-block;
+  min-width: 2.75rem;
+  margin-left: 0.375rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--dash-ink-soft);
+}
+
+// ---- Motion ------------------------------------------------------------------
+@keyframes dash-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes dash-shimmer {
+  from {
+    background-position: 150% 0;
+  }
+
+  to {
+    background-position: -50% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-refresh-icon.is-spinning,
+  .dash-skeleton {
+    animation: none;
+  }
+
+  .dash-bar,
+  .dash-meter-fill {
+    transition: none;
+  }
+}

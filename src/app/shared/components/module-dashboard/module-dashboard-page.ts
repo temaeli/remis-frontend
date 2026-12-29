@@ -21,7 +21,11 @@ import { DashboardModule, MODULE_DASHBOARD_QUERIES } from './module-dashboard.qu
       @if (query(); as q) {
         <app-module-dashboard [query]="q" />
       } @else {
-        <p class="rounded-lg bg-white p-6 text-sm text-gray-600">This module has no dashboard yet.</p>
+        <p
+          class="m-0 rounded-lg border border-[var(--color-line)] bg-[var(--color-white)] p-6 text-center text-sm text-[var(--color-ink-soft)]"
+        >
+          This module has no dashboard yet.
+        </p>
       }
     </div>
   `,

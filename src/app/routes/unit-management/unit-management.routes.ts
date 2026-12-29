@@ -88,6 +88,20 @@ export const UNIT_MANAGEMENT_ROUTES: TypedRoutes = [
     pathMatch: 'full',
   },
 
+  {
+    path: 'dashboard',
+    data: {
+      isMenu: true,
+      name: 'Dashboard',
+      icon: 'dashboard',
+      dashboard: 'units',
+      dashboardTitle: 'Unit Management',
+      dashboardSubtitle: 'Unit statuses, leases, bookings, inspections and problems',
+    },
+    loadComponent: () =>
+      import('@shared/components/module-dashboard/module-dashboard-page').then((m) => m.ModuleDashboardPage),
+  },
+
   // Unit records are managed from each project's Units tab; preserve detail routes for operations.
   ...unitDetailRoutes(),
   ...recordDetailRoutes(),
