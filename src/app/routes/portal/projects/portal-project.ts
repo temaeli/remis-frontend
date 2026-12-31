@@ -12,6 +12,17 @@ import { NoContentComponent } from '@shared/components/no-content/no-content.com
 import { PageHeaderComponent } from '@shared/components/page-header/page-header.component';
 import { ToggleButton, ToggleButtonsComponent } from '@shared/components/toggle-buttons/toggle-buttons.component';
 import { unitTypeLabel } from '@routes/settings/unit-types';
+import {
+  BUYING_TYPES,
+  HIRE_PURCHASE_TYPES,
+  buysAtUnitPrice,
+  salePrice,
+  unitCanBeBought,
+  unitCanBeHirePurchased,
+  unitCanBeLeased,
+  unitLeaseRent,
+  unitOfferSummary,
+} from '@routes/settings/unit-offers';
 import { PublicFloorUnit, PublicUnit, PublishedUnitsService } from '@routes/home/published-units';
 import {
   APPLICATION_PROJECTS,
@@ -22,9 +33,15 @@ import {
   ApplicationService,
   ApplicationUnit,
   ApplicationUnitTypeOption,
+  feeLabel,
 } from '../applications/apply-fields';
 import { APPLICATION_UNIT_FEES, ApplicationFee, money } from '../applications/portal-application.shared';
 import { MY_BUSINESS_NAMES } from '../profile/profile.graphql';
+import {
+  HIRE_PURCHASE_SCHEDULE_PREVIEW,
+  HirePurchaseSchedule,
+  HirePurchaseScheduleComponent,
+} from '@shared/components/hire-purchase-schedule/hire-purchase-schedule.component';
 import {
   APPLICATION_PROJECT_PICTURES,
   APPLICATION_UNIT_PICTURES,
@@ -41,10 +58,15 @@ interface ProjectBuilding {
   anchor?: string;
 }
 
-/** One way to apply for the chosen unit: a service, at one of its fees (or none needed). */
+/**
+ * One way to apply for the chosen unit: a service, at one of its fees (or none
+ * needed), or, buying a unit offered for sale, at the unit's own sales amount and
+ * deposit, shown as {@code price}.
+ */
 interface ApplyOffer {
   service: ApplicationService;
   fee: ApplicationFee | null;
+  price?: string;
 }
 
 interface ApplicantBusinessName {
@@ -70,6 +92,7 @@ const ALL = '__all__';
     ToggleButtonsComponent,
     BuildingViewComponent,
     NoContentComponent,
+    HirePurchaseScheduleComponent,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
@@ -152,6 +175,9 @@ const ALL = '__all__';
             <div>
               <h2 class="m-0 text-base font-semibold text-gray-900">Apply for unit {{ unit.name }}</h2>
               <p class="m-0 text-sm text-gray-600">{{ typeLabel(unit.unitType) }}{{ unit.assignedNumber ? ' · ' + unit.assignedNumber : '' }}</p>
+              @if (offerSummary(unit); as offered) {
+                <p class="m-0 text-sm font-medium text-gray-900">{{ offered }}</p>
+              }
             </div>
 
             @if (unitPictures().length) {
@@ -170,6 +196,9 @@ const ALL = '__all__';
                   <dt class="text-gray-500">Service</dt><dd class="m-0">{{ offer.service.name }}</dd>
                   @if (offer.fee) {
                     <dt class="text-gray-500">Fee</dt><dd class="m-0">{{ offerFee(offer) }}</dd>
+                  }
+                  @if (offer.price) {
+                    <dt class="text-gray-500">Price</dt><dd class="m-0">{{ offer.price }}</dd>
                   }
                 </dl>
                 @if (offer.service.applicationType === 'LEASE') {
@@ -207,7 +236,13 @@ const ALL = '__all__';
                     </label>
                     <label class="flex flex-col gap-1 text-sm text-gray-700">
                       Monthly rent (TZS)
-                      <input class="rounded border border-gray-300 p-2" type="number" name="monthlyRent" required min="0.01" step="0.01" [(ngModel)]="monthlyRent" />
+                      @if (unitRent(unit) !== null) {
+                        <!-- Offered for a normal lease: the unit's own rent, not typed. -->
+                        <input class="rounded border border-gray-300 bg-gray-100 p-2" type="number" name="monthlyRent" readonly [ngModel]="unitRent(unit)" />
+                        <span class="text-xs text-gray-600">Set on the unit</span>
+                      } @else {
+                        <input class="rounded border border-gray-300 p-2" type="number" name="monthlyRent" required min="0.01" step="0.01" [(ngModel)]="monthlyRent" />
+                      }
                     </label>
                     <label class="flex flex-col gap-1 text-sm text-gray-700">
                       Security deposit (TZS)
@@ -228,13 +263,35 @@ const ALL = '__all__';
                     </label>
                   </fieldset>
                 }
+                @if (isHirePurchase(offer)) {
+                  <label class="flex flex-col gap-1 text-sm text-gray-700">
+                    Monthly installments
+                    <input class="rounded border border-gray-300 p-2" type="number" name="installmentMonths" required min="1" max="360" step="1" [(ngModel)]="installmentMonths" (ngModelChange)="monthsChanged($event)" />
+                    <span class="text-xs text-gray-600">How many months to pay the rest of the price in, after the down payment (1 to 360)</span>
+                  </label>
+                  <!-- The amortization schedule (no interest), shown before the application is submitted. -->
+                  <section class="flex flex-col gap-2 rounded border border-gray-200 p-3" aria-labelledby="schedule-heading" aria-live="polite">
+                    <h3 id="schedule-heading" class="m-0 text-sm font-semibold text-gray-800">Payment schedule</h3>
+                    @if (scheduleLoading()) {
+                      <p class="m-0 text-sm text-gray-600" role="status">Working out the schedule…</p>
+                    } @else if (scheduleProblem(); as problem) {
+                      <p class="m-0 text-sm text-red-700" role="alert">{{ problem }}</p>
+                    } @else if (schedule(); as s) {
+                      <app-hire-purchase-schedule [schedule]="s" />
+                    } @else {
+                      <p class="m-0 text-sm text-gray-600">
+                        Enter the months to see every payment, from the down payment to the last installment, before you submit.
+                      </p>
+                    }
+                  </section>
+                }
                 <mat-form-field appearance="outline" class="w-full">
                   <mat-label>Description</mat-label>
                   <textarea matInput rows="3" name="description" required [(ngModel)]="description" placeholder="What you are applying for, in your own words"></textarea>
                 </mat-form-field>
                 <div class="flex flex-wrap gap-2 justify-end">
                   <button mat-stroked-button type="button" (click)="clearOffer()">Back</button>
-                  <button mat-flat-button color="primary" type="submit" [disabled]="submitting() || !description.trim()">
+                  <button mat-flat-button color="primary" type="submit" [disabled]="submitting() || !description.trim() || (isHirePurchase(offer) && !schedule())">
                     {{ submitting() ? 'Submitting…' : 'Submit application' }}
                   </button>
                 </div>
@@ -251,6 +308,9 @@ const ALL = '__all__';
                       <b>{{ offer.service.name }}</b>
                       @if (offer.fee) {
                         <span class="block text-gray-700">{{ offerFee(offer) }}</span>
+                      }
+                      @if (offer.price) {
+                        <span class="block text-gray-700">{{ offer.price }}</span>
                       }
                     </span>
                     <button mat-flat-button color="primary" type="button" (click)="chooseOffer(offer)">Apply</button>
@@ -309,6 +369,15 @@ export class PortalProject extends BaseComponent implements OnInit {
   leaseStart = '';
   leaseEnd = '';
   monthlyRent: number | null = null;
+  /** On hire purchase: the months the rest of the price is paid in. */
+  installmentMonths: number | null = null;
+  /** On hire purchase: the schedule the months typed give, worked out as they are typed; null until then. */
+  readonly schedule = signal<HirePurchaseSchedule | null>(null);
+  readonly scheduleProblem = signal<string | null>(null);
+  readonly scheduleLoading = signal(false);
+  private scheduleTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Counts the schedule requests, so an answer for months since changed is dropped. */
+  private scheduleRequest = 0;
   securityDeposit: number | null = null;
   escalationPercent: number | null = null;
   billingFrequency = 'MONTHLY';
@@ -356,7 +425,12 @@ export class PortalProject extends BaseComponent implements OnInit {
   offerFee(offer: ApplyOffer): string {
     const fee = offer.fee;
     if (!fee) return '';
-    return fee.amount != null ? `${fee.name} — TZS ${money(fee.amount)}` : fee.name;
+    return feeLabel(fee, this.isHirePurchase(offer));
+  }
+
+  /** Whether the offer buys the unit on hire purchase (V107): it then asks for the months. */
+  isHirePurchase(offer: ApplyOffer): boolean {
+    return HIRE_PURCHASE_TYPES.includes(offer.service.applicationType ?? '');
   }
 
   unitButtons(b: ProjectBuilding): ToggleButton[] {
@@ -442,14 +516,67 @@ export class PortalProject extends BaseComponent implements OnInit {
     this.chosen.set(offer);
   }
 
+  /**
+   * On hire purchase: works out the amortization schedule for the months typed, a moment after the typing stops,
+   * so the applicant sees every payment before submitting. Nothing is saved.
+   */
+  monthsChanged(months: number | null): void {
+    clearTimeout(this.scheduleTimer);
+    const request = ++this.scheduleRequest;
+    this.schedule.set(null);
+    this.scheduleProblem.set(null);
+    this.scheduleLoading.set(false);
+    const offer = this.chosen();
+    const unit = this.chosenUnit();
+    if (!offer || !unit || !this.isHirePurchase(offer) || months == null || String(months) === '') return;
+    const value = Number(months);
+    if (!Number.isInteger(value) || value < 1 || value > 360) {
+      this.scheduleProblem.set('Give the months as a whole number from 1 to 360');
+      return;
+    }
+    this.scheduleLoading.set(true);
+    this.scheduleTimer = setTimeout(() => void this.loadSchedule(request, unit.id, offer.fee?.id ?? null, value), 400);
+  }
+
+  private async loadSchedule(request: number, unitUid: string, feeUid: string | null, months: number): Promise<void> {
+    try {
+      const res = await this.fs.fetch({
+        query: HIRE_PURCHASE_SCHEDULE_PREVIEW,
+        variables: { unitUid, feeUid, installmentMonths: months },
+        mapData: false,
+        notifyError: false,
+        showLoading: false,
+        fetchPolicy: 'network-only',
+      });
+      if (request !== this.scheduleRequest) return;
+      if (res?.data?.rows?.length) this.schedule.set(res.data);
+      else this.scheduleProblem.set(res?.message || 'The schedule could not be worked out. Please try again.');
+    } finally {
+      if (request === this.scheduleRequest) this.scheduleLoading.set(false);
+    }
+  }
+
+  /** "For Sale · TZS 85,000,000 · deposit TZS 8,500,000": the unit's market setting, empty while not set. */
+  offerSummary(unit: ApplicationUnit): string {
+    return unitOfferSummary(unit);
+  }
+
+  /** The rent a lease of the unit must use, when it is offered for a normal lease; otherwise null. */
+  unitRent(unit: ApplicationUnit): number | null {
+    return unitLeaseRent(unit);
+  }
+
   clearOffer(): void {
     this.chosen.set(null);
+    this.monthsChanged(null);
   }
 
   async submit(): Promise<void> {
     const offer = this.chosen();
     const unit = this.chosenUnit();
     if (!offer || !unit || !this.description.trim() || this.submitting()) return;
+    // On hire purchase the applicant submits only once they have seen the schedule for the months they chose.
+    if (this.isHirePurchase(offer) && this.schedule()?.installmentMonths !== Number(this.installmentMonths)) return;
     this.submitting.set(true);
     try {
       await this.fs.fetch({
@@ -460,13 +587,15 @@ export class PortalProject extends BaseComponent implements OnInit {
           description: this.description.trim(),
           unitUid: unit.id,
           feeUid: offer.fee?.id ?? null,
+          installmentMonths: this.isHirePurchase(offer) ? this.installmentMonths : null,
           leaseDetails: offer.service.applicationType === 'LEASE' ? {
             unitUid: unit.id,
             tenantBusinessNameUid: this.tenantType === 'ORGANIZATION' ? this.tenantBusinessNameUid : null,
             intendedUse: this.intendedUse.trim(),
             leaseStart: this.leaseStart,
             leaseEnd: this.leaseEnd,
-            monthlyRent: this.monthlyRent,
+            // A unit offered for a normal lease is let at its own rent.
+            monthlyRent: unitLeaseRent(unit) ?? this.monthlyRent,
             securityDeposit: this.securityDeposit,
             escalationPercent: this.escalationPercent,
             billingFrequency: this.billingFrequency,
@@ -486,6 +615,8 @@ export class PortalProject extends BaseComponent implements OnInit {
     this.leaseStart = '';
     this.leaseEnd = '';
     this.monthlyRent = null;
+    this.installmentMonths = null;
+    this.monthsChanged(null);
     this.securityDeposit = null;
     this.escalationPercent = null;
     this.billingFrequency = 'MONTHLY';
@@ -551,9 +682,23 @@ export class PortalProject extends BaseComponent implements OnInit {
   private async loadOffers(unitUid: string): Promise<void> {
     this.offersLoading.set(true);
     this.offers.set([]);
+    // A unit for sale or on a hire purchase lease is not let on a normal lease,
+    // so Lease is not offered for it; one on a lease is not bought outright, so
+    // Buy is not offered for it. Hire purchase is offered only for a unit on a
+    // hire purchase lease or with no setting. The backend refuses each too.
+    const unit = this.openUnits().find((u) => u.id === unitUid);
+    const services = this.services.filter(
+      (service) => (service.applicationType !== 'LEASE' || unitCanBeLeased(unit))
+        && (!BUYING_TYPES.includes(service.applicationType ?? '') || unitCanBeBought(unit))
+        && (!HIRE_PURCHASE_TYPES.includes(service.applicationType ?? '') || unitCanBeHirePurchased(unit)),
+    );
     try {
       const perService = await Promise.all(
-        this.services.map(async (service) => {
+        services.map(async (service): Promise<ApplyOffer[]> => {
+          // Bought at the unit's own price: no fee is chosen.
+          if (buysAtUnitPrice(service.applicationType, unit)) {
+            return [{ service, fee: null, price: salePrice(unit?.saleAmount, unit?.securityDepositAmount) }];
+          }
           const fees = (await this.fs.fetch({
             query: APPLICATION_UNIT_FEES,
             variables: { unitUid, applicationType: service.applicationType ?? null },

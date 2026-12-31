@@ -72,6 +72,7 @@ import { APPLY_ON_BEHALF_PERMISSIONS, openApplyOnBehalf } from './apply-on-behal
                   <th scope="col" class="py-2 pr-3">Service</th>
                   <th scope="col" class="py-2 pr-3">Applicant</th>
                   <th scope="col" class="py-2 pr-3">Unit</th>
+                  <th scope="col" class="py-2 pr-3">Status</th>
                   <th scope="col" class="py-2 pr-3">Waiting at</th>
                   <th scope="col" class="py-2 pr-3">Applied</th>
                 </tr>
@@ -90,8 +91,11 @@ import { APPLY_ON_BEHALF_PERMISSIONS, openApplyOnBehalf } from './apply-on-behal
                     <td class="py-3 pr-3 text-gray-900">{{ row.application.workflowDefinition?.name || '—' }}</td>
                     <td class="py-3 pr-3 text-gray-900">{{ row.applicantName || '—' }}</td>
                     <td class="py-3 pr-3 text-gray-900">{{ units(row) || '—' }}</td>
+                    <td class="py-3 pr-3 text-gray-900 whitespace-nowrap">{{ label(row.lastAction?.status) || '—' }}</td>
                     <td class="py-3 pr-3">
-                      @if (row.finished) {
+                      @if (row.finished && row.lastAction?.actionType === 'REJECT') {
+                        <span class="font-medium text-red-700">Rejected</span>
+                      } @else if (row.finished) {
                         <span class="text-success font-medium">Finished{{ row.lastAction?.status ? ' · ' + label(row.lastAction?.status) : '' }}</span>
                       } @else {
                         <span class="text-gray-900">{{ stepLabel(row) }}</span>

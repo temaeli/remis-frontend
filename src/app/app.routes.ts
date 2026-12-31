@@ -179,6 +179,48 @@ export const APP_ROUTES: TypedRoutes = [
     loadChildren: () => import('./routes/inspections/inspections.routes'),
   },
 
+  /**
+   * Sales Management (local change): applications to buy a unit, hire purchases and each customer's amortization
+   * schedule, units for sale, the sales reports and the settings a sale is priced by. Uses the seeded
+   * ROLE_VIEW_HOUSE_SALES_MODULE; the sale's own page also needs the Applications permissions.
+   */
+  {
+    path: 'sales-management',
+    title: 'Sales Management',
+    loadComponent: () =>
+      import('./routes/sales-management/sales-management').then((m) => m.SalesManagement),
+    canActivate: [externalUserGuard, permissionGuard],
+    data: {
+      isMenu: true,
+      // From the SVG set: the staff landing tiles have no Material fallback.
+      icon: 'house_sale',
+      visibleFor: ['internal'],
+      permissions: ['ROLE_VIEW_HOUSE_SALES_MODULE'],
+    },
+    loadChildren: () => import('./routes/sales-management/sales-management.routes'),
+  },
+
+  /**
+   * Lease Management (local change): every lease application with its rent schedule and bills, units for lease, the
+   * lease reports and the settings a lease is made by. Uses the seeded ROLE_VIEW_HOUSE_LEASE_MODULE; an application's
+   * own page also needs the Applications permissions.
+   */
+  {
+    path: 'lease-management',
+    title: 'Lease Management',
+    loadComponent: () =>
+      import('./routes/lease-management/lease-management').then((m) => m.LeaseManagement),
+    canActivate: [externalUserGuard, permissionGuard],
+    data: {
+      isMenu: true,
+      // From the SVG set: the staff landing tiles have no Material fallback.
+      icon: 'contract',
+      visibleFor: ['internal'],
+      permissions: ['ROLE_VIEW_HOUSE_LEASE_MODULE'],
+    },
+    loadChildren: () => import('./routes/lease-management/lease-management.routes'),
+  },
+
   {
     path: 'billing',
     title: 'Billing',

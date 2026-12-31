@@ -158,7 +158,10 @@
                   <div class="ud-row"><span class="k">Net area</span><span class="v">{{ area(u.netArea) }}</span></div>
                   <div class="ud-row"><span class="k">Gross area</span><span class="v">{{ area(u.grossArea) }}</span></div>
                   @if (u.status === 'AVAILABLE') {
-                    <div class="ud-row"><span class="k">Price</span><span class="v">{{ feePrice(u.fees) }}</span></div>
+                    @if (u.offerType) {
+                      <div class="ud-row"><span class="k">Offered as</span><span class="v">{{ offerLabel(u.offerType) }}</span></div>
+                    }
+                    <div class="ud-row"><span class="k">Price</span><span class="v">{{ unitPrice(u) }}</span></div>
                     <div class="ud-row"><span class="k">Fees</span><span class="v">{{ feeNames(u.fees) }}</span></div>
                   }
                 </div>

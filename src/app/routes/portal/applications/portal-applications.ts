@@ -14,6 +14,7 @@ import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constan
 import { getDisplayName, navigateRelativeTo } from '@shared/components/view-component/view.helpers';
 import { responseGqlFields } from '@shared/fetch/graphql.constants';
 import { takeUnitToApplyFor } from '@routes/home/published-units';
+import { HIRE_PURCHASE_TYPES, buysAtUnitPrice, unitLeaseRent } from '@routes/settings/unit-offers';
 import { Application, CREATE_APPLICATION_DRAFT, MY_APPLICATIONS, statusClass } from './portal-application.shared';
 import { MY_BUSINESS_NAMES } from '../profile/profile.graphql';
 import {
@@ -23,6 +24,8 @@ import {
   ApplicationService,
   ApplicationUnit,
   feeChoiceField,
+  feeShownWhen,
+  installmentMonthsField,
   serviceChoiceField,
   unitChoice,
   unitChoiceFields,
@@ -184,12 +187,37 @@ export class PortalApplications extends BaseComponent implements OnInit {
     // A unit chosen on the home page: find its project and type, so the form
     // opens with all three filled in.
     const place = unitUid && !this.feedback ? await this.placeOf(unitUid) : null;
-    const preset = place ? { ...place, unitUid } : {};
+    const preset = place ? { projectUid: place.projectUid, unitType: place.unitType, unitUid } : {};
+
+    // A unit offered for a normal lease is let at its own lease amount per month:
+    // the rent is filled in from the unit and cannot be changed here (the backend
+    // refuses any other). Other units leave the rent to the applicant.
+    let unitRent: number | null = place?.leaseRent ?? null;
+    const fillRent = (form?: FormGroup) => {
+      const rent = form?.get('monthlyRent');
+      if (!rent) return;
+      if (unitRent !== null) {
+        rent.setValue(unitRent);
+        rent.disable();
+      } else if (rent.disabled) {
+        rent.setValue(null);
+        rent.enable();
+      }
+    };
 
     // Each list re-runs its query when the choice it follows changes. The fee
     // follows the unit and the service's application type, so it comes last.
-    const choice = this.feedback ? undefined : unitChoice(place ? { ...place, unitUid } : undefined);
+    const choice = this.feedback ? undefined : unitChoice(place ? preset : undefined);
     const unitFields: FieldConfig[] = choice ? unitChoiceFields(choice) : [];
+    const unitField = unitFields.find((field) => field.key === 'unitUid');
+    if (unitField) {
+      const originalUnitChange = unitField.onChange;
+      unitField.onChange = (value: unknown, form?: FormGroup, field?: FieldConfig, unit?: unknown) => {
+        originalUnitChange?.(value, form, field, unit);
+        unitRent = unitLeaseRent(unit as ApplicationUnit | undefined);
+        fillRent(form);
+      };
+    }
     const serviceField = serviceChoiceField(this.services, this.feedback, this.serviceLabel, choice);
     const originalServiceChange = serviceField.onChange;
     serviceField.onChange = (value: unknown, form?: FormGroup) => {
@@ -200,12 +228,13 @@ export class PortalApplications extends BaseComponent implements OnInit {
         ['tenantBusinessNameUid', 'intendedUse', 'leaseStart', 'leaseEnd', 'monthlyRent',
           'securityDeposit', 'escalationPercent', 'billingFrequency']
           .forEach((key) => form?.get(key)?.setValue(null));
+      } else {
+        fillRent(form);
       }
     };
-    const feeFields: FieldConfig[] = choice ? [feeChoiceField(choice)] : [];
-    feeFields.forEach((field) => {
-      field.showWhen = [{ key: 'workflowDefinitionUid', checker: (id: unknown) => !!chosen(id)?.booksUnit }];
-    });
+    // The fee: for a service that books the unit, unless it buys a unit offered
+    // for sale, which is bought at the unit's own sales amount and deposit.
+    const feeFields: FieldConfig[] = choice ? [{ ...feeChoiceField(choice), showWhen: feeShownWhen(chosen, choice) }] : [];
 
     const leaseVisible = [
       { key: 'workflowDefinitionUid', checker: (id: unknown) => chosen(id)?.applicationType === 'LEASE' },
@@ -254,7 +283,16 @@ export class PortalApplications extends BaseComponent implements OnInit {
       },
       { key: 'leaseStart', label: 'Lease Start', type: FieldType.date, validations: [VALIDATOR_REQUIRED], showWhen: leaseVisible },
       { key: 'leaseEnd', label: 'Lease End', type: FieldType.date, validations: [VALIDATOR_REQUIRED], showWhen: leaseVisible },
-      { key: 'monthlyRent', label: 'Monthly Rent (TZS)', type: FieldType.decimal, min: 0.01, validations: [VALIDATOR_REQUIRED], showWhen: leaseVisible },
+      {
+        key: 'monthlyRent',
+        label: 'Monthly Rent (TZS)',
+        hint: 'Filled in from the unit when it is offered for a normal lease',
+        type: FieldType.decimal,
+        min: 0.01,
+        validations: [VALIDATOR_REQUIRED],
+        showWhen: leaseVisible,
+        disabled: unitRent !== null,
+      },
       { key: 'securityDeposit', label: 'Security Deposit (TZS)', type: FieldType.decimal, min: 0, validations: [VALIDATOR_REQUIRED], showWhen: leaseVisible },
       { key: 'escalationPercent', label: 'Annual Rent Escalation (%)', type: FieldType.decimal, min: 0, showWhen: leaseVisible },
       {
@@ -274,13 +312,15 @@ export class PortalApplications extends BaseComponent implements OnInit {
 
     const formParameter: FormParameters = {
       title: this.modalTitle,
-      model: { ...preset, tenantType: 'INDIVIDUAL' },
+      model: { ...preset, tenantType: 'INDIVIDUAL', monthlyRent: unitRent },
       closeAction$: application$,
       fields: [
         ...unitFields,
         serviceField,
         ...leaseFields,
         ...feeFields,
+        // On hire purchase: the months the rest of the price is paid in.
+        ...(choice ? [installmentMonthsField(chosen)] : []),
         {
           key: 'description',
           label: 'Description',
@@ -298,6 +338,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
         description?: string;
         unitUid?: string;
         feeUid?: string;
+        installmentMonths?: number;
         tenantType?: string;
         tenantBusinessNameUid?: string;
         intendedUse?: string;
@@ -331,14 +372,18 @@ export class PortalApplications extends BaseComponent implements OnInit {
             workflowDefinitionUid: value?.workflowDefinitionUid,
             description: value?.description,
             unitUid: service?.needsUnit ? value?.unitUid : null,
-            feeUid: service?.booksUnit ? value?.feeUid : null,
+            feeUid: service?.booksUnit
+              && !buysAtUnitPrice(service?.applicationType, choice?.units.get(String(value?.unitUid ?? '')))
+              ? value?.feeUid : null,
+            installmentMonths: HIRE_PURCHASE_TYPES.includes(service?.applicationType ?? '') ? value?.installmentMonths : null,
             leaseDetails: service?.applicationType === 'LEASE' ? {
               unitUid: value?.unitUid,
               tenantBusinessNameUid: value?.tenantType === 'ORGANIZATION' ? value?.tenantBusinessNameUid : null,
               intendedUse: value?.intendedUse,
               leaseStart: value?.leaseStart,
               leaseEnd: value?.leaseEnd,
-              monthlyRent: value?.monthlyRent,
+              // A disabled field is left out of the form's value: the unit's rent is sent instead.
+              monthlyRent: unitRent ?? value?.monthlyRent,
               securityDeposit: value?.securityDeposit,
               escalationPercent: value?.escalationPercent,
               billingFrequency: value?.billingFrequency,
@@ -360,7 +405,9 @@ export class PortalApplications extends BaseComponent implements OnInit {
    * each project for its units. Null when the unit is in no project or is no
    * longer open; the form then opens empty.
    */
-  private async placeOf(unitUid: string): Promise<{ projectUid: string; unitType: string } | null> {
+  private async placeOf(
+    unitUid: string,
+  ): Promise<{ projectUid: string; unitType: string; leaseRent: number | null } | null> {
     const projects = await this.fs.fetch({
       query: APPLICATION_PROJECTS,
       list: true,
@@ -375,7 +422,7 @@ export class PortalApplications extends BaseComponent implements OnInit {
       });
       const list = (Array.isArray(units) ? units : []) as ApplicationUnit[];
       const unit = list.find((u) => u.id === unitUid);
-      if (unit?.unitType) return { projectUid: project.id, unitType: unit.unitType };
+      if (unit?.unitType) return { projectUid: project.id, unitType: unit.unitType, leaseRent: unitLeaseRent(unit) };
     }
     return null;
   }

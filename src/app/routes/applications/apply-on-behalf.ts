@@ -12,10 +12,13 @@ import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constan
 import {
   ApplicationService,
   feeChoiceField,
+  feeShownWhen,
+  installmentMonthsField,
   serviceChoiceField,
   unitChoice,
   unitChoiceFields,
 } from '@routes/portal/applications/apply-fields';
+import { HIRE_PURCHASE_TYPES, buysAtUnitPrice } from '@routes/settings/unit-offers';
 
 /**
  * A staff member applying for an external applicant: the application, the
@@ -56,6 +59,7 @@ const SUBMIT_ON_BEHALF = gql`
     $unitUid: String
     $feeUid: String
     $applicantUid: String
+    $installmentMonths: Int
   ) {
     submitApplication(
       workflowDefinitionUid: $workflowDefinitionUid
@@ -63,6 +67,7 @@ const SUBMIT_ON_BEHALF = gql`
       unitUid: $unitUid
       feeUid: $feeUid
       applicantUid: $applicantUid
+      installmentMonths: $installmentMonths
     ) {
       ${responseGqlFields(`
         id
@@ -79,6 +84,7 @@ const DRAFT_ON_BEHALF = gql`
     $unitUid: String
     $feeUid: String
     $applicantUid: String
+    $installmentMonths: Int
   ) {
     createApplicationDraft(
       workflowDefinitionUid: $workflowDefinitionUid
@@ -86,6 +92,7 @@ const DRAFT_ON_BEHALF = gql`
       unitUid: $unitUid
       feeUid: $feeUid
       applicantUid: $applicantUid
+      installmentMonths: $installmentMonths
     ) {
       ${responseGqlFields(`
         id
@@ -155,7 +162,10 @@ export function openApplyOnBehalf(
       ...unitChoiceFields(choice),
       serviceChoiceField(services, false, 'Service', choice),
       // After the service: the fees listed are the unit's for its application type.
-      feeChoiceField(choice),
+      // Only for a service that books the unit; buying a unit offered for sale takes no fee.
+      { ...feeChoiceField(choice), showWhen: feeShownWhen((id: unknown) => services.get(String(id ?? '')), choice) },
+      // On hire purchase: the months the rest of the price is paid in.
+      installmentMonthsField((id: unknown) => services.get(String(id ?? ''))),
       {
         key: 'description',
         label: 'Description',
@@ -184,6 +194,7 @@ export function openApplyOnBehalf(
       description?: string;
       unitUid?: string;
       feeUid?: string;
+      installmentMonths?: number;
       submitNow?: string;
     }) => {
       const service = services.get(String(value?.workflowDefinitionUid ?? ''));
@@ -195,7 +206,10 @@ export function openApplyOnBehalf(
           workflowDefinitionUid: value?.workflowDefinitionUid,
           description: value?.description,
           unitUid: service?.needsUnit ? value?.unitUid : null,
-          feeUid: service?.needsUnit ? value?.feeUid : null,
+          feeUid: service?.booksUnit
+            && !buysAtUnitPrice(service?.applicationType, choice.units.get(String(value?.unitUid ?? '')))
+            ? value?.feeUid : null,
+          installmentMonths: HIRE_PURCHASE_TYPES.includes(service?.applicationType ?? '') ? value?.installmentMonths : null,
         },
         successFn: (res: any) => {
           close$.next();

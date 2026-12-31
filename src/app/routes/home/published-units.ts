@@ -30,6 +30,14 @@ export interface PublicUnit {
   publishedAt?: string | null;
   /** Cheapest first. */
   fees?: PublicUnitFee[] | null;
+  /** The unit's market setting (V100): FOR_SALE, NORMAL_LEASE or HIRE_PURCHASE_LEASE; null while not set. */
+  offerType?: string | null;
+  /** For sale: what the unit is sold for. */
+  saleAmount?: number | null;
+  /** For sale: the security deposit the buyer pays. */
+  securityDepositAmount?: number | null;
+  /** Normal lease: the rent for one month, which a lease of it must use. */
+  monthlyLeaseAmount?: number | null;
 }
 
 /** How a unit stands, coarsely, as the public is told. */
@@ -50,6 +58,11 @@ export interface PublicFloorUnit {
   subject: boolean;
   /** Cheapest first; only for units that can be applied for. */
   fees?: PublicUnitFee[] | null;
+  /** The market setting, as on {@link PublicUnit}; only for units that can be applied for. */
+  offerType?: string | null;
+  saleAmount?: number | null;
+  securityDepositAmount?: number | null;
+  monthlyLeaseAmount?: number | null;
 }
 
 export interface PublicFloor {

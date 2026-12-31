@@ -47,6 +47,7 @@ export const SUBMIT_APPLICATION_FOR_UNIT = gql`
     $unitUid: String
     $feeUid: String
     $leaseDetails: LeaseApplicationDtoInput
+    $installmentMonths: Int
   ) {
     submitApplication(
       workflowDefinitionUid: $workflowDefinitionUid
@@ -54,6 +55,7 @@ export const SUBMIT_APPLICATION_FOR_UNIT = gql`
       unitUid: $unitUid
       feeUid: $feeUid
       leaseDetails: $leaseDetails
+      installmentMonths: $installmentMonths
     ) {
       ${responseGqlFields(`
         id

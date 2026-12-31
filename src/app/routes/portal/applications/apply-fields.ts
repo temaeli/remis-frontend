@@ -5,6 +5,8 @@ import { BehaviorSubject } from 'rxjs';
 import { FieldConfig, FieldType } from '@shared/components/generic-form/field.interface';
 import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
 import { unitTypeLabel } from '@routes/settings/unit-types';
+import { BUYING_TYPES, HIRE_PURCHASE_TYPES, unitOfferSummary } from '@routes/settings/unit-offers';
+import { ShowWhen } from '@shared/components/generic-form/form.interface';
 
 import { APPLICATION_UNIT_FEES, ApplicationFee, money, unitSizeTag } from './portal-application.shared';
 
@@ -35,6 +37,16 @@ export interface ApplicationUnit {
   assignedNumber?: string;
   area?: number;
   unitType?: string;
+  /**
+   * The unit's market setting (V100): FOR_SALE, NORMAL_LEASE or
+   * HIRE_PURCHASE_LEASE, with its amounts; null while not set. A lease of a
+   * NORMAL_LEASE unit must use its monthly lease amount, and a unit for sale or on
+   * a hire purchase lease cannot be leased (see unit-offers.ts).
+   */
+  offerType?: string | null;
+  saleAmount?: number | null;
+  securityDepositAmount?: number | null;
+  monthlyLeaseAmount?: number | null;
 }
 
 /** A project with units open for applications: the first thing an applicant chooses. */
@@ -93,6 +105,10 @@ export const APPLICATION_UNITS = gql`
       assignedNumber
       area
       unitType
+      offerType
+      saleAmount
+      securityDepositAmount
+      monthlyLeaseAmount
     }
   }
 `;
@@ -104,6 +120,8 @@ export interface UnitChoice {
   unitUid$: BehaviorSubject<string | null>;
   /** The application type of the service chosen: the fee list shows only its fees. */
   applicationType$: BehaviorSubject<string | null>;
+  /** Every unit the Unit list has offered, by id, with its market setting: the fee's visibility reads it. */
+  units: Map<string, ApplicationUnit>;
 }
 
 /** A fresh chain, optionally opened on a project, type and unit already known. */
@@ -117,7 +135,38 @@ export function unitChoice(preset?: {
     unitType$: new BehaviorSubject<string | null>(preset?.unitType ?? null),
     unitUid$: new BehaviorSubject<string | null>(preset?.unitUid ?? null),
     applicationType$: new BehaviorSubject<string | null>(null),
+    units: new Map<string, ApplicationUnit>(),
   };
+}
+
+/**
+ * When the fee is asked for: the service books the unit, unless it buys a unit
+ * offered for sale, which is bought at its own sales amount and security deposit
+ * with no fee (V101).
+ *
+ * The form folds the conditions in order, so this reads (books the unit AND the
+ * unit is not for sale) OR (books the unit AND does not buy it). Each condition
+ * reads only its own key's value, so it does not depend on which change the form
+ * hears first.
+ */
+export function feeShownWhen(
+  service: (id: unknown) => ApplicationService | undefined,
+  choice: UnitChoice,
+): ShowWhen[] {
+  return [
+    { key: 'workflowDefinitionUid', checker: (id: unknown) => !!service(id)?.booksUnit },
+    {
+      key: 'unitUid',
+      combination: 'and',
+      checker: (uid: unknown) => choice.units.get(String(uid ?? ''))?.offerType !== 'FOR_SALE',
+    },
+    {
+      key: 'workflowDefinitionUid',
+      combination: 'or',
+      checker: (id: unknown) =>
+        !!service(id)?.booksUnit && !BUYING_TYPES.includes(service(id)?.applicationType ?? ''),
+    },
+  ];
 }
 
 const clear = (form: FormGroup | undefined, ...keys: string[]) =>
@@ -186,10 +235,16 @@ export function unitChoiceFields(choice: UnitChoice): FieldConfig[] {
           query: APPLICATION_UNITS,
           variables: { projectUid: choice.projectUid$, unitType: choice.unitType$ },
         },
-        // The size stands out as a bold blue tag after the unit's name.
-        mapFunction: (unit: ApplicationUnit) => ({
+        // The size stands out as a bold blue tag after the unit's name; its
+        // market setting and price follow the name.
+        mapFunction: (unit: ApplicationUnit) => (choice.units.set(unit.id, unit), {
           ...unit,
-          label: unit.assignedNumber ? `${unit.name} (${unit.assignedNumber})` : unit.name,
+          label: [
+            unit.assignedNumber ? `${unit.name} (${unit.assignedNumber})` : unit.name,
+            unitOfferSummary(unit),
+          ]
+            .filter(Boolean)
+            .join(' — '),
           tag: unitSizeTag(unit),
           value: unit.id,
         }),
@@ -224,12 +279,43 @@ export function feeChoiceField(choice: UnitChoice): FieldConfig {
       },
       mapFunction: (fee: ApplicationFee) => ({
         ...fee,
-        label: fee.amount != null ? `${fee.name} — TZS ${money(fee.amount)}` : fee.name,
+        label: feeLabel(fee, HIRE_PURCHASE_TYPES.includes(choice.applicationType$.value ?? '')),
         value: fee.id,
       }),
     },
     validations: [VALIDATOR_REQUIRED],
     class: 'col-span-full',
+  };
+}
+
+/** "Cash price — TZS 70,000,000", and on hire purchase "· 10% down", the fee's minimum payment (V107). */
+export function feeLabel(fee: ApplicationFee, hirePurchase: boolean): string {
+  const price = fee.amount != null ? `${fee.name} — TZS ${money(fee.amount)}` : fee.name;
+  return hirePurchase && fee.downPaymentPercent != null ? `${price} · ${+fee.downPaymentPercent}% down` : price;
+}
+
+/** The field's settings for the months of a hire purchase, shown however the form decides when to show it. */
+export const INSTALLMENT_MONTHS_FIELD: FieldConfig = {
+  key: 'installmentMonths',
+  label: 'Monthly Installments',
+  hint: 'How many months to pay the rest of the price in, after the down payment (1 to 360)',
+  type: FieldType.number,
+  min: 1,
+  max: 360,
+  validations: [VALIDATOR_REQUIRED],
+  class: 'col-span-full',
+};
+
+/**
+ * On hire purchase (V107): how many monthly installments the rest of the price
+ * is paid in. Shown only when the service chosen is a hire purchase.
+ */
+export function installmentMonthsField(service: (id: unknown) => ApplicationService | undefined): FieldConfig {
+  return {
+    ...INSTALLMENT_MONTHS_FIELD,
+    showWhen: [
+      { key: 'workflowDefinitionUid', checker: (id: unknown) => HIRE_PURCHASE_TYPES.includes(service(id)?.applicationType ?? '') },
+    ],
   };
 }
 

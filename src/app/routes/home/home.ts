@@ -17,6 +17,7 @@ import { BuildingViewComponent } from '@shared/components/building-view/building
 
 import { PublicUnit, PublishedUnitsService, rememberUnitToApplyFor } from './published-units';
 import { unitTypeLabel } from '@routes/settings/unit-types';
+import { unitOfferLabel, unitOfferPrice } from '@routes/settings/unit-offers';
 
 @Component({
   selector: 'app-home',
@@ -45,8 +46,19 @@ export class Home implements AfterViewInit, OnDestroy {
     return [unit.building, unit.floor].filter(Boolean).join(' · ');
   }
 
-  /** The cheapest fee set on the unit, or that the price is on request. */
+  /** "For Sale", "Normal Lease" or "Hire Purchase Lease": the unit's market setting, empty while not set. */
+  offerLabel(unit: PublicUnit): string {
+    return unit.offerType ? unitOfferLabel(unit.offerType) : '';
+  }
+
+  /**
+   * The price the unit is offered at (its sale amount and deposit, or its rent a
+   * month); without one, the cheapest fee set on the unit, or that the price is
+   * on request.
+   */
   priceOf(unit: PublicUnit): string {
+    const offered = unitOfferPrice(unit);
+    if (offered) return offered;
     const cheapest = unit.fees?.find((fee) => fee.amount != null);
     if (!cheapest) return 'On request';
     const amount = 'TZS ' + Number(cheapest.amount).toLocaleString('en-US');

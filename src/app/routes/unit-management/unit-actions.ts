@@ -1,7 +1,11 @@
-import { take } from 'rxjs';
+import { Subject, take } from 'rxjs';
 import { gql } from '@apollo/client/core';
 import { BaseComponent } from '@shared/components/base-componet/base-component';
 import { FieldConfig, FieldType } from '@shared/components/generic-form/field.interface';
+import { FormComponent } from '@shared/components/generic-form/form.component';
+import { FormParameters, ShowWhen } from '@shared/components/generic-form/form.interface';
+import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
+import { UNIT_OFFER_OPTIONS } from '@routes/settings/unit-offers';
 import { ActionButton } from '@shared/components/action-buttons/action-buttons.inteface';
 import { HasPermissionDirective } from '@shared/directives/has-permission.directive';
 import { responseGqlFields } from '@shared/fetch/graphql.constants';
@@ -165,6 +169,111 @@ const publishButton = (comp: BaseComponent, unit: LookupModule): ActionButton =>
   },
 });
 
+/** Sets how the unit is put on the market, with the amounts that kind needs (V100). */
+const SET_UNIT_OFFER = gql`
+  mutation setUnitOffer($input: UnitOfferDtoInput) {
+    setUnitOffer(input: $input) {
+      ${responseGqlFields('uid')}
+    }
+  }
+`;
+
+/**
+ * Sale / Lease Setting: whether the unit is for sale, for a normal lease or for
+ * a hire purchase lease, and its amounts. Needs ROLE_UPDATE_UNIT, as an edit of
+ * the unit does; it touches nothing else on the unit. Not offered while the unit
+ * is reserved (held for a lease or a purchase, at this setting's price) or sold;
+ * the backend refuses those too.
+ */
+export const OFFER_LOCKED_STATUSES = ['RESERVED', 'SOLD'];
+
+const offerButton = (comp: BaseComponent, unit: LookupModule): ActionButton => ({
+  icon: 'sell',
+  label: 'Sale / Lease Setting',
+  toolTip: 'Say whether this unit is for sale, for a normal lease or for a hire purchase lease, and set its amounts',
+  permissions: ['ROLE_UPDATE_UNIT'],
+  hideFunction: (u?: Lookup) => !u || OFFER_LOCKED_STATUSES.includes(u?.['currentStatus']?.['status']),
+  click: (u: Lookup) => openUnitOfferForm(comp, u, () => unit.changed$.next(undefined)),
+});
+
+/**
+ * The setting's form. Only the chosen kind's amounts are shown, and only those
+ * are sent: the backend clears the others.
+ *
+ * - For Sale: Sales Amount and Security Deposit Amount;
+ * - Normal Lease: Lease Amount per Month;
+ * - Hire Purchase Lease: no amounts yet.
+ *
+ * Also opened from Sales Management's Units for Sale, which reloads its list when it is saved.
+ */
+export function openUnitOfferForm(comp: BaseComponent, u: Lookup, onSaved: () => void) {
+  const close$ = new Subject<unknown>();
+  const shownFor = (type: string): ShowWhen[] => [
+    { key: 'offerType', checker: (value: unknown) => value === type },
+  ];
+  const amount = (key: string, label: string, hint: string, type: string): FieldConfig => ({
+    key,
+    label,
+    hint,
+    type: FieldType.decimal,
+    decimals: 2,
+    validations: [VALIDATOR_REQUIRED],
+    class: 'col-span-full',
+    showWhen: shownFor(type),
+  });
+  const fp: FormParameters = {
+    title: `Sale / Lease Setting — ${u?.name ?? 'Unit'}`,
+    icon: 'sell',
+    model: {
+      offerType: u?.['offerType'] ?? null,
+      saleAmount: u?.['saleAmount'] ?? null,
+      securityDepositAmount: u?.['securityDepositAmount'] ?? null,
+      monthlyLeaseAmount: u?.['monthlyLeaseAmount'] ?? null,
+    },
+    closeAction$: close$,
+    fields: [
+      {
+        key: 'offerType',
+        label: 'Offered As',
+        hint: 'For sale, the unit needs a sales amount and a security deposit; for a normal lease, a lease amount per month',
+        type: FieldType.select,
+        options: UNIT_OFFER_OPTIONS,
+        validations: [VALIDATOR_REQUIRED],
+        class: 'col-span-full',
+      },
+      amount('saleAmount', 'Sales Amount (TZS)', 'What the unit is sold for', 'FOR_SALE'),
+      amount(
+        'securityDepositAmount',
+        'Security Deposit Amount (TZS)',
+        'Paid by the buyer; not more than the sales amount',
+        'FOR_SALE',
+      ),
+      amount('monthlyLeaseAmount', 'Lease Amount per Month (TZS)', 'The rent for one month', 'NORMAL_LEASE'),
+    ],
+    onSubmit: async (value: Record<string, any>) => {
+      const type = value?.['offerType'];
+      const saved = await comp.fs.fetch({
+        mutation: SET_UNIT_OFFER,
+        variables: {
+          input: {
+            unitUid: u?.id,
+            offerType: type,
+            saleAmount: type === 'FOR_SALE' ? value['saleAmount'] : null,
+            securityDepositAmount: type === 'FOR_SALE' ? value['securityDepositAmount'] : null,
+            monthlyLeaseAmount: type === 'NORMAL_LEASE' ? value['monthlyLeaseAmount'] : null,
+          },
+        },
+        notify: true,
+      });
+      if (saved) {
+        close$.next(saved);
+        onSaved();
+      }
+    },
+  };
+  comp.vs.openModal(FormComponent, fp, '45%');
+}
+
 const SERVICE_CONNECTIONS_BY_UNIT = gql`
   query serviceConnectionsByUnit($unitUid: String) {
     serviceConnectionsByUnit(unitUid: $unitUid) {
@@ -265,6 +374,7 @@ export function unitActions(comp: BaseComponent, unit: LookupModule): ActionButt
     group('Closing', 'gavel', 'Give notice, terminate or evict', CLOSING),
     group('Ownership', 'account_balance', 'Sale, title deeds, liabilities and loans', OWNERSHIP),
     group('Status', 'flag', 'Set the status or flag this unit', STATUS),
+    offerButton(comp, unit),
     publishButton(comp, unit),
     {
       icon: 'link',

@@ -1,4 +1,8 @@
 import { gql } from '@apollo/client/core';
+import {
+  HIRE_PURCHASE_SCHEDULE_FIELDS,
+  HirePurchaseSchedule,
+} from '@shared/components/hire-purchase-schedule/hire-purchase-schedule.component';
 import { responseGqlFields } from '@shared/fetch/graphql.constants';
 
 /** One of the user's applications: a case on a workflow. */
@@ -21,9 +25,33 @@ export interface Application {
     /** The service buys the unit, for one of its fees. */
     booksUnit?: boolean;
   };
-  /** The unit(s) the application is about, for rent, lease, hire, buy and reserve. */
-  linkedUnits?: { id: string; name?: string; assignedNumber?: string; area?: number }[];
+  /**
+   * The unit(s) the application is about, for rent, lease, hire, buy and reserve,
+   * with each unit's market setting (V100): a lease of a NORMAL_LEASE unit must
+   * use its monthlyLeaseAmount.
+   */
+  linkedUnits?: {
+    id: string;
+    name?: string;
+    assignedNumber?: string;
+    area?: number;
+    offerType?: string | null;
+    saleAmount?: number | null;
+    securityDepositAmount?: number | null;
+    monthlyLeaseAmount?: number | null;
+  }[];
   selectedFee?: { id: string; name?: string; amount?: number } | null;
+  /** Buying a unit offered for sale: the price the application keeps; null otherwise. */
+  saleAmount?: number | null;
+  securityDepositAmount?: number | null;
+  /** On hire purchase (V107): the down payment, the months, and the installments; null otherwise. */
+  downPaymentAmount?: number | null;
+  installmentMonths?: number | null;
+  installmentAmount?: number | null;
+  /** The last installment, which takes the cents the others leave over. */
+  lastInstallmentAmount?: number | null;
+  /** On hire purchase: every payment from the down payment to the last installment, with no interest. */
+  hirePurchaseSchedule?: HirePurchaseSchedule | null;
   leaseDetails?: {
     id?: string;
     tenantType?: string;
@@ -43,6 +71,8 @@ export interface Application {
     name?: string;
     purchasedAt?: string;
     purchasedAmount?: number;
+    /** Who bought the unit: the applicant, when the approval recorded the purchase. */
+    buyerName?: string | null;
   } | null;
 }
 
@@ -65,8 +95,18 @@ export const MY_APPLICATIONS = gql`
         name
         assignedNumber
         area
+        offerType
+        saleAmount
+        securityDepositAmount
+        monthlyLeaseAmount
       }
       selectedFee { id name amount }
+      saleAmount
+      securityDepositAmount
+      downPaymentAmount
+      installmentMonths
+      installmentAmount
+      lastInstallmentAmount
       leaseDetails {
         id
         tenantType
@@ -80,7 +120,8 @@ export const MY_APPLICATIONS = gql`
         billingFrequency
         status
       }
-      completedPurchase { id assignedNumber name purchasedAt purchasedAmount }
+      completedPurchase { id assignedNumber name purchasedAt purchasedAmount buyerName }
+      hirePurchaseSchedule { ${HIRE_PURCHASE_SCHEDULE_FIELDS} }
       workflowDefinition {
         id
         name
@@ -109,6 +150,7 @@ export const CREATE_APPLICATION_DRAFT = gql`
     $unitUid: String
     $feeUid: String
     $leaseDetails: LeaseApplicationDtoInput
+    $installmentMonths: Int
   ) {
     createApplicationDraft(
       workflowDefinitionUid: $workflowDefinitionUid
@@ -116,6 +158,7 @@ export const CREATE_APPLICATION_DRAFT = gql`
       unitUid: $unitUid
       feeUid: $feeUid
       leaseDetails: $leaseDetails
+      installmentMonths: $installmentMonths
     ) {
       ${DRAFT_FIELDS}
     }
@@ -129,6 +172,7 @@ export const UPDATE_APPLICATION_DRAFT = gql`
     $unitUid: String
     $feeUid: String
     $leaseDetails: LeaseApplicationDtoInput
+    $installmentMonths: Int
   ) {
     updateApplicationDraft(
       applicationUid: $applicationUid
@@ -136,6 +180,7 @@ export const UPDATE_APPLICATION_DRAFT = gql`
       unitUid: $unitUid
       feeUid: $feeUid
       leaseDetails: $leaseDetails
+      installmentMonths: $installmentMonths
     ) {
       ${DRAFT_FIELDS}
     }
@@ -164,6 +209,8 @@ export interface ApplicationFee {
   id: string;
   name: string;
   amount?: number;
+  /** The fee's minimum payment as a percentage of its amount: on hire purchase, the down payment (V107). */
+  downPaymentPercent?: number | null;
 }
 
 export const APPLICATION_UNIT_FEES = gql`
@@ -172,6 +219,7 @@ export const APPLICATION_UNIT_FEES = gql`
       id
       name
       amount
+      downPaymentPercent
     }
   }
 `;
@@ -184,6 +232,10 @@ export const OPEN_APPLICATION_UNITS = gql`
       name
       assignedNumber
       area
+      offerType
+      saleAmount
+      securityDepositAmount
+      monthlyLeaseAmount
     }
   }
 `;

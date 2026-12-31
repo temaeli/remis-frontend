@@ -18,6 +18,7 @@ import {
   PublishedUnitsService,
 } from '@routes/home/published-units';
 import { unitTypeLabel } from '@routes/settings/unit-types';
+import { unitOfferLabel, unitOfferPrice } from '@routes/settings/unit-offers';
 
 interface UnitLayout {
   x: number;
@@ -237,6 +238,13 @@ export class BuildingViewComponent {
     const label = unit.assignedNumber?.trim() || unit.name;
     const fits = Math.max(3, Math.floor((width - 16) / 8));
     return label.length > fits ? label.slice(0, fits - 1) + '…' : label;
+  }
+
+  readonly offerLabel = unitOfferLabel;
+
+  /** The price the unit is offered at (its market setting); without one, its fees' price. */
+  unitPrice(unit: PublicFloorUnit): string {
+    return unitOfferPrice(unit) || this.feePrice(unit.fees);
   }
 
   /** The cheapest fee set on the unit, or that the price is on request. */

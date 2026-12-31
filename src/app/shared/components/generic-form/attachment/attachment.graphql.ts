@@ -84,7 +84,7 @@ export const SINGLE_ATTACHMENT_BY_SOURCE_NAME_AND_ID = gql`
 `;
 
 export const DELETE_ATTACHMENT = gql`
-  mutation deleteAttachment($id: Long) {
+  mutation deleteAttachment($id: UUID) {
     deleteAttachment(id: $id)
   }
 `;

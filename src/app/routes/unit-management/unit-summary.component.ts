@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { getDisplayName } from '@shared/components/view-component/view.helpers';
 import { Lookup } from '@shared/lookup';
+import { UnitOffer, unitOfferLabel, unitOfferPrice } from '@routes/settings/unit-offers';
 
 interface Activity {
   kind: string;
@@ -71,6 +72,14 @@ interface Money {
 
       <div class="rounded-lg bg-white p-3 flex flex-col gap-1">
         <h3 class="text-xs font-semibold uppercase text-gray-600">Money</h3>
+        @if (offer(); as o) {
+          <p class="font-medium">{{ o.label }}</p>
+          @if (o.price) {
+            <p class="text-sm text-gray-700">{{ o.price }}</p>
+          }
+        } @else {
+          <p class="text-sm text-gray-700">Not yet set for sale or lease</p>
+        }
         @if (money(); as m) {
           @if (m.rentAmount !== null && m.rentAmount !== undefined) {
             <p class="font-medium">Rent {{ m.rentAmount | number: '1.0-2' }}</p>
@@ -129,6 +138,12 @@ export class UnitSummaryComponent {
   readonly stage = computed((): Stage | null => this.record()['stage'] ?? null);
 
   readonly money = computed((): Money | null => this.record()['money'] ?? null);
+
+  /** The market setting (V100): "For Sale" with its price, or null while not set. */
+  readonly offer = computed((): { label: string; price: string } | null => {
+    const r = this.record();
+    return r['offerType'] ? { label: unitOfferLabel(r['offerType']), price: unitOfferPrice(r as UnitOffer) } : null;
+  });
 
   /**
    * The status as recorded by hand: the newer of the latest status record and

@@ -626,11 +626,16 @@ export const PURCHASE = defineLookup({
   permission: 'PURCHASE',
   label: 'Purchase',
   pluralLabel: 'Purchases',
-  subtitle: 'Units bought, and for how much',
+  subtitle: 'Units bought, by whom, and for how much',
   icon: 'shopping_cart',
   extraGqlFields: `
   purchasedAt
   purchasedAmount
+  buyer {
+    id
+    uid: id
+    name
+  }
 `,
   extraFields: [
     {
@@ -640,8 +645,10 @@ export const PURCHASE = defineLookup({
       validations: [VALIDATOR_REQUIRED],
     },
     numberField('purchasedAmount', 'Purchased amount'),
+    refSelect('buyerUid', 'Buyer', ALL_BIO_DATA),
   ],
-  extraColumns: [{ field: 'purchasedAt', header: 'Purchased at' }, 'purchasedAmount'],
+  extraColumns: [{ field: 'purchasedAt', header: 'Purchased at' }, 'purchasedAmount', 'buyer.name as Buyer'],
+  toModel: (data) => ({ buyerUid: data?.buyer?.id }),
   // The join read from this side — which units this record applies to.
   extraContents: (comp, record) => recordLinkPanels(comp, 'Purchase', record?.id),
 });

@@ -131,6 +131,10 @@ export const UNIT = defineLookup({
   latitude
   longitude
   unitType
+  offerType
+  saleAmount
+  securityDepositAmount
+  monthlyLeaseAmount
   floor {
     ${lookupRefGqlFields}
   }

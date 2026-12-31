@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { MatTabsModule } from '@angular/material/tabs';
 import { PageHeaderComponent } from '@shared/components/page-header/page-header.component';
+import { HirePurchaseScheduleComponent } from '@shared/components/hire-purchase-schedule/hire-purchase-schedule.component';
 import { BaseComponent } from '@shared/components/base-componet/base-component';
 import { ActionButton } from '@shared/components/action-buttons/action-buttons.inteface';
 import { getDisplayName } from '@shared/components/view-component/view.helpers';
@@ -11,6 +12,15 @@ import { FieldConfig, FieldType } from '@shared/components/generic-form/field.in
 import { VALIDATOR_REQUIRED } from '@shared/components/generic-form/form-constants';
 import { FormGroup } from '@angular/forms';
 import { BehaviorSubject, Subject, firstValueFrom } from 'rxjs';
+import {
+  HIRE_PURCHASE_TYPES,
+  UnitOffer,
+  buysAtUnitPrice,
+  hirePurchaseTerms,
+  unitLeaseRent,
+  unitOfferSummary,
+} from '@routes/settings/unit-offers';
+import { INSTALLMENT_MONTHS_FIELD, feeLabel } from './apply-fields';
 import {
   APPLICATION_UNIT_FEES,
   Application,
@@ -25,8 +35,8 @@ import {
   unitSizeTag,
 } from './portal-application.shared';
 
-/** A unit open for applications, as the Edit form lists it. */
-interface OpenUnit {
+/** A unit open for applications, as the Edit form lists it, with its market setting. */
+interface OpenUnit extends UnitOffer {
   id: string;
   name: string;
   assignedNumber?: string;
@@ -52,7 +62,15 @@ import { MY_BUSINESS_NAMES } from '../profile/profile.graphql';
  */
 @Component({
   selector: 'app-portal-application',
-  imports: [PageHeaderComponent, MatTabsModule, DatePipe, DecimalPipe, PortalApplicationBills, PortalApplicationHistory],
+  imports: [
+    PageHeaderComponent,
+    MatTabsModule,
+    DatePipe,
+    DecimalPipe,
+    PortalApplicationBills,
+    PortalApplicationHistory,
+    HirePurchaseScheduleComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="size-full flex-1 flex flex-col gap-3 overflow-y-auto pb-4">
@@ -76,6 +94,12 @@ import { MY_BUSINESS_NAMES } from '../profile/profile.graphql';
               Check the details below, then press <b>Submit Application</b> at the top. Until you submit it,
               the office does not start work on your application. You can still edit or delete it.
             </p>
+            @if (application()?.hirePurchaseSchedule) {
+              <p class="m-0 mt-1 text-sm text-gray-800">
+                On hire purchase: check the <b>Payment Schedule</b> below, every payment from the down payment to
+                the last installment. To pay over a different number of months, edit the draft.
+              </p>
+            }
           </section>
         }
         <div class="shrink-0 rounded-lg bg-white">
@@ -111,6 +135,34 @@ import { MY_BUSINESS_NAMES } from '../profile/profile.graphql';
                           </div>
                         }
                       </div>
+                    </div>
+                  }
+                  @if (app.saleAmount != null) {
+                    <div class="px-6 py-4 border-b border-gray-200">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Purchase Price</div>
+                      <div class="text-sm text-gray-900 font-medium">
+                        @if (app.downPaymentAmount != null) {
+                          TZS {{ money(app.saleAmount) }} on hire purchase · {{ terms(app) }}
+                        } @else {
+                          TZS {{ money(app.saleAmount) }} · security deposit TZS {{ money(app.securityDepositAmount ?? 0) }}
+                        }
+                      </div>
+                      <div class="text-xs text-gray-500 mt-1">
+                        @if (app.downPaymentAmount != null) {
+                          The chosen fee's amount when the application was saved, with its minimum payment as the down
+                          payment. The down payment is paid before the purchase is approved; the installments are billed after.
+                        } @else if (app.selectedFee) {
+                          The chosen fee's amount when the application was saved; no security deposit
+                        } @else {
+                          The unit's sales amount and deposit when the application was saved
+                        }
+                      </div>
+                    </div>
+                  }
+                  @if (app.hirePurchaseSchedule; as schedule) {
+                    <div class="px-6 py-4 border-b border-gray-200 md:col-span-2">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Payment Schedule</div>
+                      <app-hire-purchase-schedule [schedule]="schedule" />
                     </div>
                   }
                   @if (app.selectedFee) {
@@ -164,6 +216,7 @@ import { MY_BUSINESS_NAMES } from '../profile/profile.graphql';
                       <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Purchase Recorded</div>
                       <div class="text-sm text-gray-900 font-medium">
                         {{ purchase.assignedNumber || purchase.name || '—' }} · TZS {{ money(purchase.purchasedAmount || 0) }}
+                        @if (purchase.buyerName) { · in the name of {{ purchase.buyerName }} }
                       </div>
                     </div>
                   }
@@ -299,7 +352,8 @@ export class PortalApplication extends BaseComponent implements OnInit {
           title: 'Submit Application',
           message:
             `Submit application ${app.assignedNumber}? Once submitted it goes to the office, and you can no ` +
-            'longer change or delete it.',
+            'longer change or delete it.' +
+            (app.hirePurchaseSchedule ? ` You will pay ${this.terms(app)}, as the payment schedule shows.` : ''),
           confirmText: 'SUBMIT',
           icon: 'send',
           confirmButtonColor: 'primary',
@@ -316,13 +370,31 @@ export class PortalApplication extends BaseComponent implements OnInit {
   }
 
   /** Changes draft details; lease unit is fixed while its booking holds the unit. */
+  /** "TZS 7,000,000 down, then 12 monthly installments of TZS 5,250,000". */
+  terms(app: Application): string {
+    return hirePurchaseTerms(app.downPaymentAmount, app.installmentMonths, app.installmentAmount, app.lastInstallmentAmount);
+  }
+
   private edit(): void {
     const app = this.application();
     if (!app) return;
     const needsUnit = !!app.workflowDefinition?.needsUnit;
     const isLease = app.workflowDefinition?.applicationType === 'LEASE';
     const booksUnit = !!app.workflowDefinition?.booksUnit;
+    // A lease keeps its unit; offered for a normal lease, the unit is let at its
+    // own rent, which the form shows and does not let the applicant change.
+    const unitRent = isLease ? unitLeaseRent(app.linkedUnits?.[0]) : null;
     const unitUid$ = new BehaviorSubject<string | null>(app.linkedUnits?.[0]?.id ?? null);
+    // Buying a unit offered for sale takes no fee: it is bought at the unit's own
+    // sales amount and deposit. The units are kept by id, the draft's own first,
+    // so the fee shows only when the unit chosen needs one.
+    const applicationType = app.workflowDefinition?.applicationType ?? null;
+    const units = new Map<string, UnitOffer>();
+    const linked = app.linkedUnits?.[0];
+    if (linked?.id) units.set(linked.id, linked);
+    const atUnitPrice = (uid: unknown) => buysAtUnitPrice(applicationType, units.get(String(uid ?? '')));
+    // On hire purchase (V107) the draft also keeps the months the rest of the price is paid in.
+    const hirePurchase = HIRE_PURCHASE_TYPES.includes(applicationType ?? '');
     const fields: FieldConfig[] = [
       ...(!isLease && needsUnit
         ? ([
@@ -335,9 +407,12 @@ export class PortalApplication extends BaseComponent implements OnInit {
                 valueKey: 'id',
                 fetchParameter: { query: OPEN_APPLICATION_UNITS },
                 // The size stands out as a bold blue tag, as on the Apply form.
-                mapFunction: (unit: OpenUnit) => ({
+                mapFunction: (unit: OpenUnit) => (units.set(unit.id, unit), {
                   ...unit,
-                  label: unit.assignedNumber ? unit.name + ' (' + unit.assignedNumber + ')' : unit.name,
+                  label: [
+                    unit.assignedNumber ? unit.name + ' (' + unit.assignedNumber + ')' : unit.name,
+                    unitOfferSummary(unit),
+                  ].filter(Boolean).join(' — '),
                   tag: unitSizeTag(unit),
                   value: unit.id,
                 }),
@@ -354,6 +429,8 @@ export class PortalApplication extends BaseComponent implements OnInit {
               label: 'Fee',
               hint: 'The fees set on the unit you chose, for this service',
               type: FieldType.select,
+              // A unit offered for sale is bought at its own price, with no fee.
+              showWhen: [{ key: 'unitUid', checker: (uid: unknown) => !atUnitPrice(uid) }],
               optionsVariables: {
                 valueKey: 'id',
                 // Only the unit's fees for the draft's application type.
@@ -366,13 +443,14 @@ export class PortalApplication extends BaseComponent implements OnInit {
                 },
                 mapFunction: (fee: ApplicationFee) => ({
                   ...fee,
-                  label: fee.amount != null ? fee.name + ' — TZS ' + formatMoney(fee.amount) : fee.name,
+                  label: feeLabel(fee, hirePurchase),
                   value: fee.id,
                 }),
               },
               validations: [VALIDATOR_REQUIRED],
               class: 'col-span-full',
             }] as FieldConfig[] : []),
+            ...(hirePurchase ? [INSTALLMENT_MONTHS_FIELD] : []),
           ] as FieldConfig[])
         : []),
       ...(isLease ? ([
@@ -405,7 +483,15 @@ export class PortalApplication extends BaseComponent implements OnInit {
         { key: 'intendedUse', label: 'Intended Use', type: FieldType.textarea, rows: 3, validations: [VALIDATOR_REQUIRED], class: 'col-span-full' },
         { key: 'leaseStart', label: 'Lease Start', type: FieldType.date, validations: [VALIDATOR_REQUIRED] },
         { key: 'leaseEnd', label: 'Lease End', type: FieldType.date, validations: [VALIDATOR_REQUIRED] },
-        { key: 'monthlyRent', label: 'Monthly Rent (TZS)', type: FieldType.decimal, min: 0.01, validations: [VALIDATOR_REQUIRED] },
+        {
+          key: 'monthlyRent',
+          label: 'Monthly Rent (TZS)',
+          hint: unitRent !== null ? 'Set on the unit, which is offered for a normal lease' : undefined,
+          type: FieldType.decimal,
+          min: 0.01,
+          validations: [VALIDATOR_REQUIRED],
+          disabled: unitRent !== null,
+        },
         { key: 'securityDeposit', label: 'Security Deposit (TZS)', type: FieldType.decimal, min: 0, validations: [VALIDATOR_REQUIRED] },
         { key: 'escalationPercent', label: 'Annual Rent Escalation (%)', type: FieldType.decimal, min: 0 },
         {
@@ -437,12 +523,13 @@ export class PortalApplication extends BaseComponent implements OnInit {
         description: app.description,
         unitUid: app.linkedUnits?.[0]?.id,
         feeUid: app.selectedFee?.id,
+        installmentMonths: app.installmentMonths,
         tenantType: app.leaseDetails?.tenantType || 'INDIVIDUAL',
         tenantBusinessNameUid: app.leaseDetails?.tenantBusinessName?.uid,
         intendedUse: app.leaseDetails?.intendedUse,
         leaseStart: app.leaseDetails?.leaseStart,
         leaseEnd: app.leaseDetails?.leaseEnd,
-        monthlyRent: app.leaseDetails?.monthlyRent,
+        monthlyRent: unitRent ?? app.leaseDetails?.monthlyRent,
         securityDeposit: app.leaseDetails?.securityDeposit,
         escalationPercent: app.leaseDetails?.escalationPercent,
         billingFrequency: app.leaseDetails?.billingFrequency,
@@ -453,6 +540,7 @@ export class PortalApplication extends BaseComponent implements OnInit {
         description?: string;
         unitUid?: string;
         feeUid?: string;
+        installmentMonths?: number;
         tenantType?: string;
         tenantBusinessNameUid?: string;
         intendedUse?: string;
@@ -470,14 +558,16 @@ export class PortalApplication extends BaseComponent implements OnInit {
             applicationUid: app.id,
             description: value?.description,
             unitUid: needsUnit ? (isLease ? app.linkedUnits?.[0]?.id : value?.unitUid) : null,
-            feeUid: booksUnit ? value?.feeUid : null,
+            feeUid: booksUnit && !atUnitPrice(value?.unitUid) ? value?.feeUid : null,
+            installmentMonths: hirePurchase ? value?.installmentMonths : null,
             leaseDetails: isLease ? {
               unitUid: app.linkedUnits?.[0]?.id,
               tenantBusinessNameUid: value?.tenantType === 'ORGANIZATION' ? value?.tenantBusinessNameUid : null,
               intendedUse: value?.intendedUse,
               leaseStart: value?.leaseStart,
               leaseEnd: value?.leaseEnd,
-              monthlyRent: value?.monthlyRent,
+              // A disabled field is left out of the form's value: the unit's rent is sent instead.
+              monthlyRent: unitRent ?? value?.monthlyRent,
               securityDeposit: value?.securityDeposit,
               escalationPercent: value?.escalationPercent,
               billingFrequency: value?.billingFrequency,

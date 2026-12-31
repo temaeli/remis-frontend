@@ -14,6 +14,9 @@ import { getDisplayName } from '@shared/components/view-component/view.helpers';
 import { ApplicationBill, actionDone, statusClass } from '@routes/portal/applications/portal-application.shared';
 import { PortalApplicationBills } from '@routes/portal/applications/portal-application-bills';
 import { DeskApplicationDocuments } from './desk-application-documents';
+import { DeskApplicationLease } from './desk-application-lease';
+import { DeskApplicationPurchase } from './desk-application-purchase';
+import { hirePurchaseTerms } from '@routes/settings/unit-offers';
 import {
   ACT_ON_APPLICATION,
   DESK_APPLICATION,
@@ -28,14 +31,25 @@ import {
 /**
  * One application, for staff to work on. The top card says where it stands; if
  * it is waiting at a step you hold a role on, the step's actions are buttons
- * there. Tabs: details, the history of what was done, and the bills raised.
+ * there. A LEASE application then shows its lease: what it needs before approval,
+ * recorded there, and the handover. Tabs: details, the history of what was done,
+ * and the bills raised.
  *
  * The backend decides the step: an action is always recorded at the step the
  * application is waiting at, never one picked here.
  */
 @Component({
   selector: 'app-desk-application',
-  imports: [PageHeaderComponent, MatTabsModule, DatePipe, DecimalPipe, PortalApplicationBills, DeskApplicationDocuments],
+  imports: [
+    PageHeaderComponent,
+    MatTabsModule,
+    DatePipe,
+    DecimalPipe,
+    PortalApplicationBills,
+    DeskApplicationDocuments,
+    DeskApplicationLease,
+    DeskApplicationPurchase,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="size-full flex-1 flex flex-col gap-3 overflow-y-auto pb-4">
@@ -51,11 +65,30 @@ import {
             <h2 id="where-heading" class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">
               Where it stands
             </h2>
-            @if (d.finished) {
+            @if (d.finished && d.lastAction?.actionType === 'REJECT') {
+              <p class="text-base font-semibold text-red-700">Rejected</p>
+              <p class="mt-1 text-sm text-gray-600">
+                The application was rejected, so its route has ended; nothing more can be done on it. The reason is in
+                the minutes under History.
+                @if (d.application.leaseDetails?.status === 'REJECTED') {
+                  Its lease hold was closed, so the unit is no longer held for the applicant.
+                }
+              </p>
+            } @else if (d.finished) {
               <p class="text-base font-semibold text-success">
                 Finished{{ d.lastAction?.status ? ' · ' + label(d.lastAction?.status) : '' }}
               </p>
-              <p class="mt-1 text-sm text-gray-600">The route has ended; nothing more can be done on this application.</p>
+              @if (d.application.leaseDetails?.status === 'APPROVED') {
+                <p class="mt-1 text-sm text-gray-600">
+                  The route has ended. Its lease is approved and waits for the handover, recorded under The lease below.
+                </p>
+              } @else if (d.application.leaseDetails?.status === 'ACTIVE') {
+                <p class="mt-1 text-sm text-gray-600">
+                  The route has ended. Its lease is active; when the tenancy ends, close it under The lease below.
+                </p>
+              } @else {
+                <p class="mt-1 text-sm text-gray-600">The route has ended; nothing more can be done on this application.</p>
+              }
             } @else {
               <p class="text-base font-semibold text-gray-900">
                 Waiting at step {{ d.currentStep?.sequence ? d.currentStep?.sequence + '. ' : '' }}{{ d.currentStep?.name || '—' }}
@@ -151,6 +184,19 @@ import {
                 </div>
               }
 
+              <!-- The lease the application holds its unit with: approved by this route's final step (see The lease below). -->
+              @if (d.application.leaseDetails && d.approvesLease) {
+                <p
+                  class="mt-3 rounded-md border px-4 py-2 text-sm text-gray-800"
+                  [class]="d.leaseBlockers?.length ? 'border-amber-300 bg-amber-50' : 'border-green-300 bg-green-50'"
+                  role="status"
+                >
+                  Forwarding at this step completes the application and approves its lease{{
+                    d.leaseBlockers?.length ? ', once everything listed under The lease below is done' : ', which is ready'
+                  }}.
+                </p>
+              }
+
               @if (d.mine) {
                 @if (submitCharges() && !d.stepBilled && d.actions.includes('SUBMIT')) {
                   <p class="mt-3 text-sm text-gray-600">
@@ -197,6 +243,14 @@ import {
               }
             }
           </section>
+
+          @if (d.application.leaseDetails) {
+            <app-desk-application-lease class="shrink-0" [desk]="d" (changed)="load()" />
+          }
+
+          @if (d.application.saleAmount != null) {
+            <app-desk-application-purchase class="shrink-0" [desk]="d" (changed)="load()" />
+          }
 
           <app-desk-application-documents class="shrink-0" [desk]="d" (changed)="load()" />
 
@@ -274,6 +328,28 @@ import {
                       }
                     </div>
                   </div>
+                  @if (d.application.saleAmount != null) {
+                    <div class="px-6 py-4 border-b border-gray-200">
+                      <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Purchase Price</div>
+                      <div class="text-sm text-gray-900 font-medium">
+                        @if (d.application.downPaymentAmount != null) {
+                          TZS {{ d.application.saleAmount | number: '1.2-2' }} on hire purchase · {{ terms(d) }}
+                        } @else {
+                          TZS {{ d.application.saleAmount | number: '1.2-2' }} · security deposit TZS {{ (d.application.securityDepositAmount ?? 0) | number: '1.2-2' }}
+                        }
+                      </div>
+                      <div class="text-xs text-gray-500 mt-1">
+                        @if (d.application.downPaymentAmount != null) {
+                          The chosen fee's amount when the application was made, with its minimum payment as the down
+                          payment. The down payment is paid before the purchase is approved; the installments are billed after.
+                        } @else if (d.application.selectedFee) {
+                          The chosen fee's amount when the application was made; no security deposit
+                        } @else {
+                          The unit's sales amount and deposit when the application was made
+                        }
+                      </div>
+                    </div>
+                  }
                   @if (d.application.selectedFee) {
                     <div class="px-6 py-4 border-b border-gray-200">
                       <div class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-2">Selected Purchase Fee</div>
@@ -324,6 +400,7 @@ import {
                       <div class="text-sm text-gray-900 font-medium">
                         {{ purchase.assignedNumber || purchase.name || '—' }} · {{ purchase.purchasedAmount | number: '1.2-2' }}
                         {{ purchase.purchasedAt ? '· ' + (purchase.purchasedAt | date: 'medium') : '' }}
+                        @if (purchase.buyerName) { · bought by {{ purchase.buyerName }} }
                       </div>
                     </div>
                   }
@@ -448,6 +525,12 @@ export class DeskApplicationPage extends BaseComponent implements OnInit {
   }
 
   /** A rate held as a fraction (0.18), shown as a percentage. */
+  /** "TZS 7,000,000 down, then 12 monthly installments of TZS 5,250,000": a hire purchase's terms (V107). */
+  terms(d: DeskApplication): string {
+    const a = d.application;
+    return hirePurchaseTerms(a.downPaymentAmount, a.installmentMonths, a.installmentAmount, a.lastInstallmentAmount);
+  }
+
   percent(rate?: number | null): string {
     return rate === null || rate === undefined ? '—' : `${+(rate * 100).toFixed(2)}%`;
   }
@@ -483,12 +566,20 @@ export class DeskApplicationPage extends BaseComponent implements OnInit {
     // This action raises the step's bill as it takes the application on.
     const raisesBill =
       action !== 'SUBMIT' && !d.stepBilled && d.stepCharges.some((charge) => charge.actionType === action);
+    // A rejection ends the route for good, and gives back a unit the lease still holds.
+    const holdsUnit = ['BOOKED', 'DOCUMENTS_PENDING', 'PENDING_APPROVAL', 'APPROVED'].includes(
+      d.application.leaseDetails?.status ?? '',
+    );
     const message =
       label === 'Generate bill'
         ? `Generate the ${d.currentStep?.name} bill for application ${d.application.assignedNumber}? ` +
           'It is sent for a GePG control number.'
-        : `${label} application ${d.application.assignedNumber} at step ${d.currentStep?.name}?` +
-          (raisesBill ? ' This raises its bill, and the next step waits until it is paid.' : '');
+        : action === 'REJECT'
+          ? `Reject application ${d.application.assignedNumber} at step ${d.currentStep?.name}? Its route ends here: ` +
+            'it cannot be forwarded or sent back afterwards. Write why it is rejected.' +
+            (holdsUnit ? ' Its lease hold is closed, so the unit is no longer held for the applicant.' : '')
+          : `${label} application ${d.application.assignedNumber} at step ${d.currentStep?.name}?` +
+            (raisesBill ? ' This raises its bill, and the next step waits until it is paid.' : '');
     // The minutes are what the action records as its description: the staff
     // member's own words, required, as the backend checks too.
     const close$ = new Subject<void>();
@@ -502,7 +593,10 @@ export class DeskApplicationPage extends BaseComponent implements OnInit {
           key: 'minutes',
           label: 'Minutes',
           hint: message,
-          placeholder: 'What you found, decided or agreed at this step',
+          placeholder:
+            action === 'REJECT'
+              ? 'Why the application is rejected'
+              : 'What you found, decided or agreed at this step',
           type: FieldType.textarea,
           rows: 5,
           validations: [

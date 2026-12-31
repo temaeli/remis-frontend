@@ -137,6 +137,9 @@
               @if (u.netArea) {
                 <div><dt>Net</dt><dd>{{ area(u.netArea) }}</dd></div>
               }
+              @if (offerLabel(u); as offered) {
+                <div><dt>Offered as</dt><dd>{{ offered }}</dd></div>
+              }
               <div><dt>Price</dt><dd>{{ priceOf(u) }}</dd></div>
               @if (u.publishedAt) {
                 <div><dt>Listed</dt><dd>{{ listedOn(u.publishedAt) }}</dd></div>
